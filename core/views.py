@@ -620,6 +620,8 @@ def load_panel_view(request, panel_name):
         cfg = SchoolSettings.get()
         context.update({
             'school_name': cfg.school_name,
+            'school_initials': cfg.get_initials(),
+            'school_logo_url': cfg.school_logo.url if cfg.school_logo else '',
             'school_city': cfg.school_city,
             'school_year': cfg.school_year,
             'school_director': cfg.school_director,
@@ -2082,6 +2084,62 @@ def mark_notifications_read_view(request):
     )
 
 
+def school_icon_svg_view(request):
+    """Génère un favicon / logo SVG dynamique à partir des initiales de l'école."""
+    from django.utils.html import escape
+    cfg = SchoolSettings.get()
+    initials = escape(cfg.get_initials())
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+        '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0%" stop-color="#6257cc"/>'
+        '<stop offset="100%" stop-color="#3c3489"/>'
+        '</linearGradient></defs>'
+        '<rect width="64" height="64" rx="16" fill="url(#g)"/>'
+        f'<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" '
+        f'fill="#ffffff" font-family="Inter,Arial,sans-serif" font-weight="700" font-size="26">{initials}</text>'
+        '</svg>'
+    )
+    resp = HttpResponse(svg, content_type='image/svg+xml')
+    resp['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    return resp
+
+
+def manifest_json_view(request):
+    """Manifest PWA dynamique basé sur les paramètres de l'établissement."""
+    cfg = SchoolSettings.get()
+    icons = []
+    if cfg.school_logo:
+        icons.append({
+            'src': cfg.school_logo.url,
+            'sizes': '512x512',
+            'type': 'image/png',
+            'purpose': 'any maskable',
+        })
+    icons.append({
+        'src': '/school-icon.svg',
+        'sizes': 'any',
+        'type': 'image/svg+xml',
+        'purpose': 'any maskable',
+    })
+    data = {
+        'name': f'{cfg.school_name} ERP',
+        'short_name': cfg.school_name[:20] or 'ERP',
+        'description': f'Système de gestion scolaire numérique — {cfg.school_name}',
+        'start_url': '/',
+        'display': 'standalone',
+        'background_color': '#0f172a',
+        'theme_color': '#534ab7',
+        'orientation': 'portrait-primary',
+        'icons': icons,
+        'categories': ['education', 'productivity'],
+        'lang': 'fr',
+    }
+    resp = JsonResponse(data)
+    resp['Cache-Control'] = 'no-cache, no-store, must-revalidate'
+    return resp
+
+
 @login_required
 @require_POST
 def save_settings_view(request):
@@ -2090,30 +2148,72 @@ def save_settings_view(request):
         return HttpResponse('Accès refusé', status=403)
     
     cfg = SchoolSettings.get()
-    cfg.school_name = request.POST.get('school_name', cfg.school_name).strip()
-    cfg.school_city = request.POST.get('school_city', cfg.school_city).strip()
-    cfg.school_year = request.POST.get('school_year', cfg.school_year).strip()
-    cfg.school_director = request.POST.get('school_director', cfg.school_director).strip()
-    cfg.school_email = request.POST.get('school_email', cfg.school_email).strip()
-    
-    try:
-        cfg.tuition_fee = int(request.POST.get('tuition_fee', cfg.tuition_fee))
-        cfg.nb_trimestres = int(request.POST.get('nb_trimestres', cfg.nb_trimestres))
-        cfg.passing_score = float(request.POST.get('passing_score', cfg.passing_score))
-    except (ValueError, TypeError):
-        pass
-    
-    cfg.sms_alerts = 'sms_alerts' in request.POST
+    section = request.POST.get('settings_section', 'all')
+
+    if section in ('school', 'all'):
+        new_name = request.POST.get('school_name', cfg.school_name).strip()
+        if not new_name:
+            return HttpResponse(
+                '<div style="padding:10px;color:#A32D2D;background:#FCEBEB;border-radius:8px;display:flex;align-items:center;gap:8px">'
+                '<i class="ti ti-alert-circle"></i> Le nom de l\'établissement ne peut pas être vide.</div>',
+                status=400
+            )
+        cfg.school_name = new_name
+        cfg.school_city = request.POST.get('school_city', cfg.school_city).strip()
+        cfg.school_year = request.POST.get('school_year', cfg.school_year).strip()
+        cfg.school_director = request.POST.get('school_director', cfg.school_director).strip()
+        cfg.school_email = request.POST.get('school_email', cfg.school_email).strip()
+
+        if 'delete_school_logo' in request.POST and cfg.school_logo:
+            cfg.school_logo.delete(save=False)
+            cfg.school_logo = None
+
+        uploaded_logo = request.FILES.get('school_logo')
+        if uploaded_logo:
+            if not uploaded_logo.name.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.webp')):
+                return HttpResponse(
+                    '<div style="padding:10px;color:#A32D2D;background:#FCEBEB;border-radius:8px;display:flex;align-items:center;gap:8px">'
+                    '<i class="ti ti-alert-circle"></i> Format de logo non supporté (PNG, JPG, GIF ou WEBP requis).</div>',
+                    status=400
+                )
+            if uploaded_logo.size > 5 * 1024 * 1024:
+                return HttpResponse(
+                    '<div style="padding:10px;color:#A32D2D;background:#FCEBEB;border-radius:8px;display:flex;align-items:center;gap:8px">'
+                    '<i class="ti ti-alert-circle"></i> Le logo ne doit pas dépasser 5 Mo.</div>',
+                    status=400
+                )
+            if cfg.school_logo:
+                cfg.school_logo.delete(save=False)
+            cfg.school_logo = uploaded_logo
+
+    if section in ('academic', 'all'):
+        try:
+            cfg.tuition_fee = int(request.POST.get('tuition_fee', cfg.tuition_fee))
+            cfg.nb_trimestres = int(request.POST.get('nb_trimestres', cfg.nb_trimestres))
+            cfg.passing_score = float(request.POST.get('passing_score', cfg.passing_score))
+        except (ValueError, TypeError):
+            pass
+        cfg.sms_alerts = 'sms_alerts' in request.POST
+
     cfg.save()
     
     # Audit logging
     from core.utils import log_audit
     log_audit(request, "Mise à jour des paramètres de l'école", cfg)
     
-    return HttpResponse(
+    import json
+    response = HttpResponse(
         '<div style="padding:10px;color:#0F6E56;background:#E1F5EE;border-radius:8px;display:flex;align-items:center;gap:8px">'
         '<i class="ti ti-circle-check"></i> Paramètres enregistrés avec succès.</div>'
     )
+    response['HX-Trigger'] = json.dumps({
+        'schoolSettingsUpdated': {
+            'school_name': cfg.school_name,
+            'school_initials': cfg.get_initials(),
+            'school_logo_url': cfg.school_logo.url if cfg.school_logo else '',
+        }
+    })
+    return response
 
 
 @login_required

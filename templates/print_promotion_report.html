@@ -203,10 +203,13 @@
 
     <!-- Letterhead -->
     <div class="header">
-        <div class="school-info">
-            <h1>{{ school_name }}</h1>
-            <p>{{ school_city }}</p>
-            <p>Email: {{ school_email }}</p>
+        <div class="school-info" style="display:flex;align-items:center;gap:12px;">
+            {% include "partials/_school_logo_badge.html" with size="48px" font_size="17px" %}
+            <div>
+                <h1>{{ school_name }}</h1>
+                <p>{{ school_city }}</p>
+                <p>Email: {{ school_email }}</p>
+            </div>
         </div>
         <div class="report-title">
             <h2>BILAN DE PROMOTION DE FIN D'ANNÉE</h2>

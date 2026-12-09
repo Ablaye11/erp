@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Connexion — {{ school_name }} ERP</title>
     <meta name="description" content="Espace de connexion sécurisé pour l'ERP Scolaire {{ school_name }}">
+    <link rel="icon" href="{% if school_logo_url %}{{ school_logo_url }}{% else %}{% url 'school_icon_svg' %}{% endif %}">
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -280,8 +281,12 @@
     <div class="login-container">
         <!-- Header -->
         <div class="login-header">
-            <div class="login-logo-wrap">
-                <i class="ti ti-school"></i>
+            <div class="login-logo-wrap" style="overflow: hidden;">
+                {% if school_logo_url %}
+                    <img src="{{ school_logo_url }}" alt="{{ school_name }}" style="width: 100%; height: 100%; object-fit: cover;">
+                {% else %}
+                    <span style="font-family: 'Outfit', sans-serif; font-size: 24px; font-weight: 700; color: #fff; letter-spacing: 0.05em;">{{ school_initials }}</span>
+                {% endif %}
             </div>
             <h1>{{ school_name }}</h1>
             <p>ERP Scolaire — Espace de Connexion Sécurisé</p>

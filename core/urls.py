@@ -3,6 +3,8 @@ from . import views
 
 urlpatterns = [
     path('', views.dashboard_view, name='dashboard'),
+    path('manifest.json', views.manifest_json_view, name='manifest_json'),
+    path('school-icon.svg', views.school_icon_svg_view, name='school_icon_svg'),
     path('switch-role/<str:role>/', views.switch_role_view, name='switch_role'),
     path('panel/<str:panel_name>/', views.load_panel_view, name='load_panel'),
     path('schedule/<int:class_id>/print/', views.print_schedule_view, name='print_schedule'),

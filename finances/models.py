@@ -3,8 +3,13 @@ from django.utils import timezone
 
 def get_current_school_year():
     from django.apps import apps
-    SchoolSettings = apps.get_model('core', 'SchoolSettings')
-    return SchoolSettings.get().school_year
+    from django.db import OperationalError, ProgrammingError
+    try:
+        SchoolSettings = apps.get_model('core', 'SchoolSettings')
+        year = SchoolSettings.objects.values_list('school_year', flat=True).filter(pk=1).first()
+        return year or '2024/2025'
+    except (OperationalError, ProgrammingError, LookupError):
+        return '2024/2025'
 
 class TuitionFee(models.Model):
     TERM_CHOICES = (

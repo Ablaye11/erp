@@ -65,6 +65,7 @@ class DocumentFile(models.Model):
 class SchoolSettings(models.Model):
     """Singleton — paramètres de configuration de l'établissement."""
     school_name = models.CharField(max_length=150, default="École Al-Nour", verbose_name="Nom")
+    school_logo = models.ImageField(upload_to='school/', blank=True, null=True, verbose_name="Logo de l'établissement")
     school_city = models.CharField(max_length=100, default="Dakar, Sénégal", verbose_name="Ville")
     school_year = models.CharField(max_length=20, default="2024/2025", verbose_name="Année scolaire")
     school_director = models.CharField(max_length=150, default="M. Diop Babacar", verbose_name="Directeur")
@@ -80,6 +81,23 @@ class SchoolSettings(models.Model):
 
     def __str__(self):
         return f"Paramètres — {self.school_name}"
+
+    def get_initials(self):
+        """Retourne 2 initiales majuscules dérivées du nom de l'établissement."""
+        import re
+        import unicodedata
+
+        raw = unicodedata.normalize('NFKD', (self.school_name or '').strip())
+        ascii_name = ''.join(ch for ch in raw if not unicodedata.combining(ch))
+        stop_words = {'de', 'du', 'des', 'la', 'le', 'les', 'l', 'd', 'et', 'a', 'au', 'aux'}
+        tokens = [t for t in re.split(r"[\s\-_'’]+", ascii_name) if t]
+        significant = [t for t in tokens if t.lower() not in stop_words]
+        words = significant or tokens
+        if not words:
+            return 'ER'
+        if len(words) >= 2:
+            return (words[0][0] + words[1][0]).upper()
+        return words[0][:2].upper()
 
     @classmethod
     def get(cls):

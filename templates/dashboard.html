@@ -12,11 +12,15 @@
     <!-- Sidebar -->
     <div class="sidebar">
         <div class="sidebar-logo">
-            <div class="logo-icon">
-                <i class="ti ti-school" aria-hidden="true" style="color: #fff; font-size: 18px;"></i>
+            <div class="logo-icon" id="sidebarLogoIcon" style="overflow: hidden;">
+                {% if school_logo_url %}
+                    <img src="{{ school_logo_url }}" alt="{{ school_name }}" style="width: 100%; height: 100%; object-fit: cover;">
+                {% else %}
+                    <span id="sidebarLogoInitials" style="color: #fff; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 15px; letter-spacing: 0.04em;">{{ school_initials }}</span>
+                {% endif %}
             </div>
             <div>
-                <div class="school-name">{{ school_name }}</div>
+                <div class="school-name" id="sidebarSchoolName">{{ school_name }}</div>
                 <div class="school-sub">ERP v2.0</div>
             </div>
         </div>
@@ -519,6 +523,50 @@
         sessionStorage.setItem('activePanelTitle', title || '');
         sessionStorage.setItem('activePanelParams', extraParams || '');
     }
+
+    // ── School Settings live update ─────────────────────────────────────────
+    window.ERP_SCHOOL_NAME = "{{ school_name|escapejs }}";
+    document.body.addEventListener('schoolSettingsUpdated', function(evt) {
+        const d = evt.detail || {};
+        if (d.school_name) {
+            window.ERP_SCHOOL_NAME = d.school_name;
+            const nameEl = document.getElementById('sidebarSchoolName');
+            if (nameEl) nameEl.textContent = d.school_name;
+            document.title = 'Tableau de bord - ' + d.school_name;
+        }
+        const renderLogo = function(el, fontSize) {
+            if (!el) return;
+            if (d.school_logo_url) {
+                const img = document.createElement('img');
+                img.src = d.school_logo_url + '?v=' + Date.now();
+                img.alt = d.school_name || '';
+                img.style.cssText = 'width:100%;height:100%;object-fit:cover;';
+                el.innerHTML = '';
+                el.appendChild(img);
+            } else if (d.school_initials) {
+                const span = document.createElement('span');
+                span.style.cssText = "color:#fff;font-family:'Outfit',sans-serif;font-weight:700;letter-spacing:0.04em;font-size:" + fontSize + ';';
+                span.textContent = d.school_initials;
+                el.innerHTML = '';
+                el.appendChild(span);
+            }
+        };
+        renderLogo(document.getElementById('sidebarLogoIcon'), '15px');
+        renderLogo(document.getElementById('settingsLogoPreview'), '18px');
+
+        const deleteWrap = document.getElementById('settingsLogoDeleteWrap');
+        if (deleteWrap) {
+            deleteWrap.style.display = d.school_logo_url ? 'inline-flex' : 'none';
+            const cb = deleteWrap.querySelector('input[type="checkbox"]');
+            if (cb) cb.checked = false;
+        }
+        const logoInput = document.getElementById('schoolLogoInput');
+        if (logoInput) logoInput.value = '';
+        const favicon = document.getElementById('appFavicon');
+        if (favicon) {
+            favicon.href = (d.school_logo_url ? d.school_logo_url : '/school-icon.svg') + '?v=' + Date.now();
+        }
+    });
 
     // ── Profile update listener (C5) ────────────────────────────────────────
     document.body.addEventListener('profileUpdated', function(evt) {

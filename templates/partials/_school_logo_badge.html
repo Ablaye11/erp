@@ -1,0 +1,7 @@
+<div style="width:{{ size|default:'46px' }};height:{{ size|default:'46px' }};border-radius:10px;background:#534ab7;color:#fff;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;font-weight:700;font-size:{{ font_size|default:'17px' }};letter-spacing:0.04em;">
+    {% if school_logo_url %}
+        <img src="{{ school_logo_url }}" alt="{{ school_name }}" style="width:100%;height:100%;object-fit:cover;">
+    {% else %}
+        <span>{{ school_initials }}</span>
+    {% endif %}
+</div>

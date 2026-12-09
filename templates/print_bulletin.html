@@ -250,11 +250,14 @@
 
     <!-- Letterhead -->
     <div class="header">
-        <div class="school-info">
-            <h1>{{ school_name }}</h1>
-            <p>{{ school_city }}</p>
-            <p>Email: {{ school_email }}</p>
-            <p>Directeur: {{ school_director }}</p>
+        <div class="school-info" style="display:flex;align-items:center;gap:12px;">
+            {% include "partials/_school_logo_badge.html" with size="48px" font_size="17px" %}
+            <div>
+                <h1>{{ school_name }}</h1>
+                <p>{{ school_city }}</p>
+                <p>Email: {{ school_email }}</p>
+                <p>Directeur: {{ school_director }}</p>
+            </div>
         </div>
         <div class="bulletin-title">
             {% if has_compositions or term == 0 %}
