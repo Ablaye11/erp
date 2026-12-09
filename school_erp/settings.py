@@ -28,9 +28,15 @@ _load_env()
 def _env(key, default=None):
     return os.environ.get(key, default)
 
+def _env_bool(key, default=False):
+    val = _env(key)
+    if val is None:
+        return default
+    return val.strip().lower() in ('1', 'true', 'yes', 'on')
+
 # ─── Sécurité ────────────────────────────────────────────────────────────────
 SECRET_KEY = _env('SECRET_KEY', 'django-insecure-remplacez-en-production')
-DEBUG = _env('DEBUG', 'True') == 'True'
+DEBUG = _env_bool('DEBUG', True)
 ALLOWED_HOSTS = [h.strip() for h in _env('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
 
 # ─── Applications ─────────────────────────────────────────────────────────────
@@ -117,7 +123,7 @@ AUTHENTICATION_BACKENDS = [
 AXES_FAILURE_LIMIT = 5
 AXES_COOLOFF_TIME = 1
 AXES_RESET_ON_SUCCESS = True
-AXES_LOCKOUT_PARAMETERS = ['username', 'ip_address']
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
 AXES_LOCKOUT_TEMPLATE = None
 
 # ─── Validation des mots de passe ─────────────────────────────────────────────
@@ -161,7 +167,7 @@ if _email_backend == 'smtp':
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
     EMAIL_HOST = _env('EMAIL_HOST', 'smtp.gmail.com')
     EMAIL_PORT = int(_env('EMAIL_PORT', '587'))
-    EMAIL_USE_TLS = _env('EMAIL_USE_TLS', 'True') == 'True'
+    EMAIL_USE_TLS = _env_bool('EMAIL_USE_TLS', True)
     EMAIL_HOST_USER = _env('EMAIL_HOST_USER', '')
     EMAIL_HOST_PASSWORD = _env('EMAIL_HOST_PASSWORD', '')
 else:

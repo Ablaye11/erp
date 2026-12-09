@@ -1,7 +1,8 @@
 from django.shortcuts import render, redirect
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import login, logout
 from django.contrib import messages
 from django.contrib.auth.forms import AuthenticationForm
+from axes.exceptions import AxesBackendPermissionDenied
 
 def login_view(request):
     if request.user.is_authenticated:
@@ -13,12 +14,9 @@ def login_view(request):
 
     if request.method == 'POST':
         form = AuthenticationForm(request, data=request.POST)
-        if form.is_valid():
-            username = form.cleaned_data.get('username')
-            password = form.cleaned_data.get('password')
-            from axes.exceptions import AxesBackendPermissionDenied
-            try:
-                user = authenticate(request=request, username=username, password=password)
+        try:
+            if form.is_valid():
+                user = form.get_user()
                 if user is not None:
                     login(request, user)
                     # Reset any impersonated role upon fresh login
@@ -27,10 +25,10 @@ def login_view(request):
                     return redirect('dashboard')
                 else:
                     messages.error(request, "Nom d'utilisateur ou mot de passe incorrect.")
-            except AxesBackendPermissionDenied:
-                messages.error(request, "Trop de tentatives de connexion. Votre compte ou adresse IP est temporairement bloqué(e). Veuillez réessayer dans une heure.")
-        else:
-            messages.error(request, "Identifiants invalides.")
+            else:
+                messages.error(request, "Nom d'utilisateur ou mot de passe incorrect.")
+        except AxesBackendPermissionDenied:
+            messages.error(request, "Trop de tentatives de connexion pour ce compte. Veuillez réessayer dans une heure.")
     else:
         form = AuthenticationForm()
         
