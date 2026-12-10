@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Dossier Ancien Élève : {{ alumni.student_name }}</h2>
+    <div>
+      <a href="{% url 'archives:alumni_attestation' alumni.id %}" target="_blank" class="btn btn-primary me-2">Imprimer Attestation</a>
+      <a href="{% url 'archives:dashboard' %}" class="btn btn-outline-secondary">Retour aux archives</a>
+    </div>
+  </div>
+
+  <div class="card p-3 mb-4">
+    <p><strong>Matricule :</strong> {{ alumni.registration_number }} | <strong>Dernière classe :</strong> {{ alumni.last_class }} | <strong>Année de sortie :</strong> {{ alumni.exit_year }}</p>
+    <p><strong>Décision :</strong> {{ alumni.get_final_decision_display }} | <strong>Code de vérification :</strong> <code>{{ alumni.verification_code }}</code></p>
+  </div>
+
+  <div class="card p-3 mb-4">
+    <h5>Ajouter un bulletin archivé</h5>
+    <form method="post" enctype="multipart/form-data" class="row g-2">
+      {% csrf_token %}
+      <div class="col-md-2"><input type="text" name="academic_year" class="form-control" placeholder="Année (2023-2024)" required></div>
+      <div class="col-md-2"><input type="text" name="class_name" class="form-control" placeholder="Classe" required></div>
+      <div class="col-md-2"><input type="text" name="term" class="form-control" placeholder="Trimestre 1" required></div>
+      <div class="col-md-2"><input type="number" step="0.01" name="average" class="form-control" placeholder="Moyenne"></div>
+      <div class="col-md-2"><input type="file" name="pdf_file" class="form-control"></div>
+      <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">Ajouter</button></div>
+    </form>
+  </div>
+
+  <div class="card p-3">
+    <h5>Bulletins archivés</h5>
+    <table class="table">
+      <thead><tr><th>Année</th><th>Classe</th><th>Période</th><th>Moyenne</th><th>Rang</th><th>PDF</th></tr></thead>
+      <tbody>
+        {% for rc in report_cards %}
+        <tr>
+          <td>{{ rc.academic_year }}</td>
+          <td>{{ rc.class_name }}</td>
+          <td>{{ rc.term }}</td>
+          <td>{{ rc.average|default:"-" }}</td>
+          <td>{{ rc.rank|default:"-" }}</td>
+          <td>{% if rc.pdf_file %}<a href="{{ rc.pdf_file.url }}" target="_blank" class="btn btn-sm btn-outline-primary">Télécharger</a>{% else %}-{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-muted text-center">Aucun bulletin enregistré.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+

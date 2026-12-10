@@ -92,3 +92,74 @@ class PaymentTransaction(models.Model):
         verbose_name = "Transaction de paiement"
         verbose_name_plural = "Transactions de paiement"
         ordering = ['-paid_at']
+
+
+class SchoolExpense(models.Model):
+    """Dépense de l'établissement (salaires, fournitures, maintenance, etc.)."""
+    CATEGORY_CHOICES = (
+        ('SALARY', 'Salaires & Primes'),
+        ('SUPPLIES', 'Fournitures & Matériel'),
+        ('UTILITIES', 'Eau / Électricité / Internet'),
+        ('MAINTENANCE', 'Entretien & Réparations'),
+        ('OTHER', 'Autre'),
+    )
+    title = models.CharField(max_length=150, verbose_name="Libellé")
+    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='OTHER', verbose_name="Catégorie")
+    amount = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Montant (FCFA)")
+    expense_date = models.DateField(default=timezone.now, verbose_name="Date")
+    notes = models.TextField(blank=True, default='', verbose_name="Observations")
+    recorded_by = models.ForeignKey(
+        'accounts.User', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='recorded_expenses', verbose_name="Enregistré par"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-expense_date', '-created_at']
+        verbose_name = "Dépense"
+        verbose_name_plural = "Dépenses"
+
+    def __str__(self):
+        return f"{self.title} - {int(self.amount)} FCFA"
+
+
+class StaffSalaryConfig(models.Model):
+    """Configuration salariale d'un enseignant ou membre du personnel."""
+    user = models.OneToOneField(
+        'accounts.User', on_delete=models.CASCADE,
+        related_name='salary_config', verbose_name="Employé"
+    )
+    base_salary = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Salaire de base mensuel")
+    late_penalty_per_day = models.DecimalField(
+        max_digits=10, decimal_places=2, default=0,
+        verbose_name="Retenue par retard (FCFA)"
+    )
+
+    class Meta:
+        verbose_name = "Configuration Salaire"
+        verbose_name_plural = "Configurations Salaires"
+
+    def __str__(self):
+        return f"{self.user.get_full_name() or self.user.username} ({int(self.base_salary)} FCFA)"
+
+
+class PayrollRecord(models.Model):
+    """Bulletin de paie mensuel généré depuis la pointeuse."""
+    user = models.ForeignKey('accounts.User', on_delete=models.CASCADE, related_name='payrolls', verbose_name="Employé")
+    month = models.CharField(max_length=7, verbose_name="Mois (YYYY-MM)")
+    base_salary = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Salaire de base")
+    days_present = models.PositiveSmallIntegerField(default=0, verbose_name="Jours pointés")
+    late_count = models.PositiveSmallIntegerField(default=0, verbose_name="Nombre de retards")
+    deductions = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name="Retenues")
+    net_salary = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Salaire net")
+    is_paid = models.BooleanField(default=False, verbose_name="Payé")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'month')
+        ordering = ['-month', 'user__last_name']
+        verbose_name = "Bulletin de Paie"
+        verbose_name_plural = "Bulletins de Paie"
+
+    def __str__(self):
+        return f"Paie {self.month} - {self.user.get_full_name() or self.user.username}"

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Pointeuse &amp; Présences</h2>
+    {% if can_manage %}
+    <div>
+      <a href="{% url 'attendance:devices' %}" class="btn btn-outline-primary me-2">Gérer les pointeuses</a>
+      <a href="{% url 'attendance:export_csv' %}?date={{ date_filter }}&role={{ role_filter }}" class="btn btn-success">Exporter CSV</a>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="row mb-4">
+    <div class="col-md-4"><div class="card p-3"><strong>Pointages du jour :</strong> {{ total_today }}</div></div>
+    <div class="col-md-4"><div class="card p-3 text-warning"><strong>Retards :</strong> {{ late_today }}</div></div>
+    {% if can_manage %}
+    <div class="col-md-4"><div class="card p-3 text-danger"><strong>Badges non associés :</strong> {{ unmapped_count }}</div></div>
+    {% endif %}
+  </div>
+
+  {% if can_manage %}
+  <div class="row mb-4">
+    <div class="col-md-6">
+      <div class="card p-3">
+        <h5>Pointage manuel</h5>
+        <form method="post" class="row g-2">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="manual_punch">
+          <div class="col-md-4"><input type="text" name="badge_id" class="form-control" placeholder="ID Badge" required></div>
+          <div class="col-md-3">
+            <select name="punch_type" class="form-select">
+              <option value="IN">Entrée</option>
+              <option value="OUT">Sortie</option>
+            </select>
+          </div>
+          <div class="col-md-3"><input type="text" name="notes" class="form-control" placeholder="Note"></div>
+          <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">OK</button></div>
+        </form>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card p-3">
+        <h5>Import fichier CSV (clé USB / logiciel pointeuse)</h5>
+        <form method="post" action="{% url 'attendance:import_csv' %}" enctype="multipart/form-data" class="row g-2">
+          {% csrf_token %}
+          <div class="col-md-5"><input type="file" name="csv_file" accept=".csv" class="form-control" required></div>
+          <div class="col-md-4">
+            <select name="device_id" class="form-select">
+              <option value="">-- Pointeuse --</option>
+              {% for d in devices %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-3"><button type="submit" class="btn btn-secondary w-100">Importer</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="card p-3">
+    <form method="get" class="row g-2 mb-3">
+      <div class="col-md-3"><input type="date" name="date" value="{{ date_filter }}" class="form-control"></div>
+      <div class="col-md-3">
+        <select name="role" class="form-select">
+          <option value="">Tous les rôles</option>
+          <option value="STUDENT" {% if role_filter == 'STUDENT' %}selected{% endif %}>Élèves</option>
+          <option value="TEACHER" {% if role_filter == 'TEACHER' %}selected{% endif %}>Professeurs</option>
+          <option value="STAFF" {% if role_filter == 'STAFF' %}selected{% endif %}>Personnel</option>
+          <option value="ADMIN" {% if role_filter == 'ADMIN' %}selected{% endif %}>Administration</option>
+        </select>
+      </div>
+      <div class="col-md-2"><button type="submit" class="btn btn-outline-secondary w-100">Filtrer</button></div>
+    </form>
+
+    <table class="table table-striped">
+      <thead>
+        <tr>
+          <th>Heure</th><th>Badge</th><th>Nom</th><th>Rôle</th><th>Type</th><th>Statut</th><th>Source</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td>{{ log.timestamp|date:"d/m/Y H:i" }}</td>
+          <td>{{ log.badge_id }}</td>
+          <td>{{ log.user.get_full_name|default:"Non associé" }}</td>
+          <td>{{ log.user.get_role_display|default:"-" }}</td>
+          <td>{{ log.get_punch_type_display }}</td>
+          <td><span class="badge {% if log.status == 'LATE' %}bg-warning{% else %}bg-success{% endif %}">{{ log.get_status_display }}</span></td>
+          <td>{{ log.get_source_display }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted">Aucun pointage trouvé.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+

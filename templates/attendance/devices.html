@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Pointeuses connectées</h2>
+    <a href="{% url 'attendance:dashboard' %}" class="btn btn-outline-secondary">Retour aux présences</a>
+  </div>
+
+  <div class="card p-3 mb-4">
+    <h5>Ajouter une pointeuse</h5>
+    <form method="post" class="row g-2">
+      {% csrf_token %}
+      <div class="col-md-3"><input type="text" name="name" class="form-control" placeholder="Nom (ex: Entrée Principale)" required></div>
+      <div class="col-md-2"><input type="text" name="brand" class="form-control" placeholder="Marque (ex: ZKTeco)"></div>
+      <div class="col-md-3">
+        <select name="connection_type" class="form-select">
+          <option value="TCP_IP">Réseau direct (TCP/IP)</option>
+          <option value="HTTP_WEBHOOK">API / Webhook HTTP</option>
+          <option value="FILE_IMPORT">Import fichier (CSV/USB)</option>
+        </select>
+      </div>
+      <div class="col-md-2"><input type="text" name="ip_address" class="form-control" placeholder="IP (ex: 192.168.1.201)"></div>
+      <div class="col-md-1"><input type="number" name="port" value="4370" class="form-control"></div>
+      <div class="col-md-1"><button type="submit" class="btn btn-primary w-100">+</button></div>
+    </form>
+  </div>
+
+  <div class="card p-3">
+    <table class="table">
+      <thead>
+        <tr><th>Nom</th><th>Marque</th><th>Mode</th><th>IP:Port</th><th>Jeton Webhook</th><th>Dernière synchro</th><th>Action</th></tr>
+      </thead>
+      <tbody>
+        {% for d in devices %}
+        <tr>
+          <td>{{ d.name }}</td>
+          <td>{{ d.brand }}</td>
+          <td>{{ d.get_connection_type_display }}</td>
+          <td>{{ d.ip_address|default:"-" }}:{{ d.port }}</td>
+          <td><code>{{ d.api_token }}</code></td>
+          <td>{{ d.last_sync|date:"d/m/Y H:i"|default:"Jamais" }}</td>
+          <td>
+            {% if d.connection_type == 'TCP_IP' %}
+            <form method="post" action="{% url 'attendance:device_sync' d.id %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-outline-primary">Synchroniser</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted">Aucune pointeuse configurée.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+

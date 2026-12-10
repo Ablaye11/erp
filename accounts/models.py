@@ -7,12 +7,52 @@ class User(AbstractUser):
         ('TEACHER', 'Enseignant'),
         ('STUDENT', 'Élève'),
         ('PARENT', 'Parent'),
+        ('STAFF', 'Personnel'),
     )
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='ADMIN')
     avatar = models.ImageField(upload_to='avatars/', blank=True, null=True, verbose_name="Photo de profil")
+    badge_id = models.CharField(
+        max_length=64, unique=True, null=True, blank=True,
+        verbose_name="ID Pointeuse / Badge",
+        help_text="Identifiant unique sur la pointeuse biométrique ou RFID"
+    )
+    supervisor = models.ForeignKey(
+        'self', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='subordinates', verbose_name="Supérieur hiérarchique"
+    )
+    staff_position = models.ForeignKey(
+        'StaffPosition', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='users', verbose_name="Poste / Grade hiérarchique"
+    )
 
     def __str__(self):
         return f"{self.get_full_name() or self.username} ({self.get_role_display()})"
+
+
+class StaffPosition(models.Model):
+    """Poste et niveau hiérarchique du personnel de l'établissement."""
+    LEVEL_CHOICES = (
+        (1, '1 - Direction Générale (Directeur / Proviseur)'),
+        (2, '2 - Direction Adjointe / Censeur'),
+        (3, '3 - Surveillance Générale / Vie Scolaire'),
+        (4, '4 - Administration / Secrétariat / Comptabilité'),
+        (5, '5 - Corps Enseignant'),
+        (6, '6 - Personnel de Soutien / Technique'),
+    )
+    name = models.CharField(max_length=100, unique=True, verbose_name="Intitulé du poste")
+    level = models.PositiveSmallIntegerField(choices=LEVEL_CHOICES, default=5, verbose_name="Niveau hiérarchique")
+    department = models.CharField(max_length=100, blank=True, default='', verbose_name="Département / Service")
+    can_validate_leaves = models.BooleanField(default=False, verbose_name="Peut valider les absences/congés")
+    can_view_all_attendance = models.BooleanField(default=False, verbose_name="Accès à toutes les présences")
+    can_manage_archives = models.BooleanField(default=False, verbose_name="Peut gérer les archives")
+
+    class Meta:
+        ordering = ['level', 'name']
+        verbose_name = "Poste hiérarchique"
+        verbose_name_plural = "Postes hiérarchiques"
+
+    def __str__(self):
+        return f"{self.name} (Niv. {self.level})"
 
 class SchoolClass(models.Model):
     name = models.CharField(max_length=50, unique=True, verbose_name="Nom de la classe")

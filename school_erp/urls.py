@@ -34,6 +34,8 @@ urlpatterns = [
     path('sw.js', serve_sw, name='service_worker'),
     path('api/v1/', include(router.urls)),
     path('api/v1/auth-token/', obtain_auth_token, name='api_token'),
+    path('pointeuse/', include('attendance.urls')),
+    path('archives/', include('archives.urls')),
     path('', include('core.urls')),
 ]
 

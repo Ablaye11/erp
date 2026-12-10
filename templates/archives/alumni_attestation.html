@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Attestation - {{ alumni.student_name }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 40px; color: #222; }
+    .header { text-align: center; border-bottom: 2px solid #222; padding-bottom: 12px; margin-bottom: 30px; }
+    .box { border: 1px solid #ccc; padding: 20px; border-radius: 6px; }
+    .code { font-family: monospace; font-size: 1.1em; background: #f4f4f4; padding: 4px 8px; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom: 20px;">
+    <button onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+    <a href="{% url 'archives:alumni_detail' alumni.id %}" style="margin-left: 12px;">Retour</a>
+  </div>
+  <div class="header">
+    <h2>{{ school_name|default:"Établissement Scolaire" }}</h2>
+    <h3>ATTESTATION DE SCOLARITÉ / ARCHIVES</h3>
+  </div>
+  <div class="box">
+    <p>Nous attestons que l'élève <strong>{{ alumni.student_name }}</strong> (Matricule : <strong>{{ alumni.registration_number }}</strong>) a fréquenté notre établissement.</p>
+    <p><strong>Dernière classe :</strong> {{ alumni.last_class }}</p>
+    <p><strong>Année de sortie :</strong> {{ alumni.exit_year }}</p>
+    <p><strong>Décision finale :</strong> {{ alumni.get_final_decision_display }}</p>
+    <p><strong>Code de vérification officiel :</strong> <span class="code">{{ alumni.verification_code }}</span></p>
+  </div>
+</body>
+</html>
+

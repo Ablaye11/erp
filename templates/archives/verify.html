@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Vérification Officielle - {{ code }}</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; }
+    .valid { border: 2px solid #198754; background: #e8f5e9; padding: 20px; border-radius: 8px; }
+    .invalid { border: 2px solid #dc3545; background: #fdecea; padding: 20px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h2>Vérification d'Authenticité</h2>
+  {% if is_valid %}
+    <div class="valid">
+      <h3>Document Authentique</h3>
+      {% if alumni %}
+        <p><strong>Élève :</strong> {{ alumni.student_name }}</p>
+        <p><strong>Matricule :</strong> {{ alumni.registration_number }}</p>
+        <p><strong>Dernière classe :</strong> {{ alumni.last_class }} ({{ alumni.exit_year }})</p>
+        <p><strong>Décision :</strong> {{ alumni.get_final_decision_display }}</p>
+      {% elif document %}
+        <p><strong>Document :</strong> {{ document.title }}</p>
+        <p><strong>Référence :</strong> {{ document.reference_code }}</p>
+        <p><strong>Année :</strong> {{ document.academic_year }}</p>
+      {% endif %}
+    </div>
+  {% else %}
+    <div class="invalid">
+      <h3>Code Invalide</h3>
+      <p>Aucun document ou dossier ne correspond au code <code>{{ code }}</code>.</p>
+    </div>
+  {% endif %}
+</body>
+</html>
+

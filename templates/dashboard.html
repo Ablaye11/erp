@@ -102,6 +102,14 @@
                 <div class="nav-item" hx-get="{% url 'load_panel' 'dossiers' %}" hx-target="#mainContent" data-title="Dossiers">
                     <i class="ti ti-folder" aria-hidden="true"></i>Dossiers
                 </div>
+                <a href="{% url 'attendance:dashboard' %}" class="nav-item" style="text-decoration:none; color:inherit;">
+                    <i class="ti ti-fingerprint" aria-hidden="true"></i>Pointeuse &amp; Présences
+                </a>
+                {% if user.is_superuser or user.role == 'ADMIN' or user.staff_position.can_manage_archives %}
+                <a href="{% url 'archives:dashboard' %}" class="nav-item" style="text-decoration:none; color:inherit;">
+                    <i class="ti ti-archive" aria-hidden="true"></i>Archives
+                </a>
+                {% endif %}
                 <div class="nav-item" hx-get="{% url 'load_panel' 'messagerie' %}" hx-target="#mainContent" data-title="Messagerie">
                     <i class="ti ti-message" aria-hidden="true"></i>Messagerie
                 </div>
