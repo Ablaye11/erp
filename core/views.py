@@ -161,7 +161,7 @@ ROLE_PANEL_ACCESS = {
     ],
     'prof': [
         'profDash', 'notifications', 'mesEleves', 'saisirNotes', 'appel',
-        'bulletinProf', 'agenda', 'messagerie', 'settings', 'classement',
+        'agenda', 'messagerie', 'settings', 'classement',
     ],
     'eleve': [
         'eleveDash', 'bulletin', 'progression', 'emploi',
