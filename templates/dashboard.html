@@ -119,6 +119,11 @@
                 <div class="nav-item" hx-get="{% url 'load_panel' 'auditLog' %}" hx-target="#mainContent" data-title="Journal d'audit">
                     <i class="ti ti-shield-lock" aria-hidden="true"></i>Journal d'audit
                 </div>
+                {% if request.user.is_superuser or request.user.role == 'ADMIN' %}
+                <a href="{% url 'manage_accounts' %}" class="nav-item" style="text-decoration: none; color: inherit;">
+                    <i class="ti ti-key" aria-hidden="true"></i>Comptes &amp; Mots de passe
+                </a>
+                {% endif %}
                 
             {% elif active_role == 'prof' %}
                 <div class="nav-label">Principal</div>

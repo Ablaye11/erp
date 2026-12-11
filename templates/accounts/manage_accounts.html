@@ -1,0 +1,107 @@
+{% extends "dashboard.html" %}
+{% block main_content %}
+<style>
+  .erp-page { padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .erp-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .erp-header h2 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+  .erp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
+  .erp-filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+  .erp-filter-row > * { flex: 1 1 180px; }
+  .erp-filter-row .erp-btn-fit { flex: 0 0 auto; }
+  .erp-table-wrap { overflow-x: auto; }
+  .erp-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+  .erp-badge.ok { background: #dcfce7; color: #166534; }
+  .erp-badge.off { background: #fee2e2; color: #991b1b; }
+  .erp-pwd-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .erp-pagination { display: flex; justify-content: center; gap: 8px; margin-top: 16px; align-items: center; }
+</style>
+
+<div class="erp-page">
+  <div class="erp-header">
+    <h2>Comptes &amp; Mots de passe</h2>
+    <a href="/" class="btn btn-outline-secondary">Retour au site</a>
+  </div>
+
+  <div class="erp-card">
+    <form method="get" class="erp-filter-row">
+      <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Rechercher par nom, identifiant ou email...">
+      <select name="role" class="form-select">
+        <option value="">Tous les rôles</option>
+        <option value="ADMIN" {% if role_filter == 'ADMIN' %}selected{% endif %}>Administration</option>
+        <option value="TEACHER" {% if role_filter == 'TEACHER' %}selected{% endif %}>Enseignant</option>
+        <option value="STUDENT" {% if role_filter == 'STUDENT' %}selected{% endif %}>Élève</option>
+        <option value="PARENT" {% if role_filter == 'PARENT' %}selected{% endif %}>Parent</option>
+        <option value="STAFF" {% if role_filter == 'STAFF' %}selected{% endif %}>Personnel</option>
+      </select>
+      <button type="submit" class="btn btn-primary erp-btn-fit">Rechercher</button>
+    </form>
+
+    <div class="erp-table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Nom complet</th>
+            <th>Identifiant</th>
+            <th>Rôle</th>
+            <th>Statut</th>
+            <th>Réinitialiser le mot de passe</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users_page %}
+          <tr>
+            <td>{{ u.get_full_name|default:u.username }}</td>
+            <td><code>{{ u.username }}</code></td>
+            <td>{{ u.get_role_display }}</td>
+            <td>
+              <span class="erp-badge {% if u.is_active %}ok{% else %}off{% endif %}">
+                {% if u.is_active %}Actif{% else %}Désactivé{% endif %}
+              </span>
+            </td>
+            <td>
+              <form method="post" class="erp-pwd-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="reset_password">
+                <input type="hidden" name="user_id" value="{{ u.id }}">
+                <input type="password" name="new_password" class="form-control" placeholder="Nouveau mot de passe (min 6)" minlength="6" required style="max-width: 210px;">
+                <button type="submit" class="btn btn-sm btn-primary">Valider</button>
+              </form>
+            </td>
+            <td>
+              {% if u != request.user %}
+              <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="toggle_active">
+                <input type="hidden" name="user_id" value="{{ u.id }}">
+                <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                  {% if u.is_active %}Désactiver{% else %}Activer{% endif %}
+                </button>
+              </form>
+              {% else %}
+              <span style="color: #64748b; font-size: 0.85rem;">(Vous)</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="6" style="text-align: center; color: #64748b; padding: 24px;">Aucun compte trouvé.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if users_page.has_other_pages %}
+    <div class="erp-pagination">
+      {% if users_page.has_previous %}
+      <a class="btn btn-sm btn-outline-secondary" href="?page={{ users_page.previous_page_number }}&q={{ q }}&role={{ role_filter }}">Précédent</a>
+      {% endif %}
+      <span>Page {{ users_page.number }} / {{ users_page.paginator.num_pages }}</span>
+      {% if users_page.has_next %}
+      <a class="btn btn-sm btn-outline-secondary" href="?page={{ users_page.next_page_number }}&q={{ q }}&role={{ role_filter }}">Suivant</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+

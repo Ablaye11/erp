@@ -3,7 +3,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.http import FileResponse, Http404
-from accounts.views import login_view, logout_view
+from accounts.views import login_view, logout_view, manage_accounts_view
 import os
 
 from rest_framework.routers import DefaultRouter
@@ -31,6 +31,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('login/', login_view, name='login'),
     path('logout/', logout_view, name='logout'),
+    path('comptes/', manage_accounts_view, name='manage_accounts'),
     path('sw.js', serve_sw, name='service_worker'),
     path('api/v1/', include(router.urls)),
     path('api/v1/auth-token/', obtain_auth_token, name='api_token'),
