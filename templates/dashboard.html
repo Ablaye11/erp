@@ -293,11 +293,13 @@
         
         <!-- Dashboard Sub-panel (HTMX Swapped) -->
         <div class="content" id="mainContent">
+            {% block main_content %}
             <!-- Loader fallback while loading default panel -->
             <div class="empty-state">
                 <i class="ti ti-loader animate-spin" style="font-size: 32px;" aria-hidden="true"></i>
                 Chargement du tableau de bord...
             </div>
+            {% endblock %}
         </div>
     </div>
 </div>
@@ -596,14 +598,16 @@
             sessionStorage.setItem('erpUserRole', currentRole);
         }
 
-        const savedPanel = sessionStorage.getItem('activePanel');
-        const savedTitle = sessionStorage.getItem('activePanelTitle');
-        const savedParams = sessionStorage.getItem('activePanelParams');
-        if (savedPanel) {
-            showPanel(savedPanel, savedTitle || 'Tableau de bord', savedParams || null);
-        } else {
-            // Initialisation avec le panel par défaut de l'utilisateur
-            showPanel('{{ default_panel }}', 'Tableau de bord', null);
+        if (window.location.pathname === '/') {
+            const savedPanel = sessionStorage.getItem('activePanel');
+            const savedTitle = sessionStorage.getItem('activePanelTitle');
+            const savedParams = sessionStorage.getItem('activePanelParams');
+            if (savedPanel) {
+                showPanel(savedPanel, savedTitle || 'Tableau de bord', savedParams || null);
+            } else {
+                // Initialisation avec le panel par défaut de l'utilisateur
+                showPanel('{{ default_panel }}', 'Tableau de bord', null);
+            }
         }
     });
 </script>

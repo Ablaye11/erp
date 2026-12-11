@@ -1,59 +1,95 @@
-{% extends "base.html" %}
-{% block content %}
-<div class="container-fluid py-4">
-  <div class="d-flex justify-content-between align-items-center mb-4">
+{% extends "dashboard.html" %}
+{% block main_content %}
+<style>
+  .erp-page { padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .erp-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .erp-header h2 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+  .erp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .erp-card h5 { margin: 0 0 14px 0; font-size: 1.05rem; font-weight: 600; }
+  .erp-form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .erp-form-row > * { flex: 1 1 140px; }
+  .erp-form-row .erp-btn-fit { flex: 0 0 auto; }
+  .erp-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+  .erp-badge.ok { background: #dcfce7; color: #166534; }
+  .erp-badge.off { background: #f1f5f9; color: #475569; }
+  .erp-table-wrap { overflow-x: auto; }
+  .erp-actions-cell { display: flex; gap: 6px; flex-wrap: wrap; }
+</style>
+
+<div class="erp-page">
+  <div class="erp-header">
     <h2>Pointeuses connectées</h2>
     <a href="{% url 'attendance:dashboard' %}" class="btn btn-outline-secondary">Retour aux présences</a>
   </div>
 
-  <div class="card p-3 mb-4">
+  <div class="erp-card">
     <h5>Ajouter une pointeuse</h5>
-    <form method="post" class="row g-2">
+    <form method="post" class="erp-form-row">
       {% csrf_token %}
-      <div class="col-md-3"><input type="text" name="name" class="form-control" placeholder="Nom (ex: Entrée Principale)" required></div>
-      <div class="col-md-2"><input type="text" name="brand" class="form-control" placeholder="Marque (ex: ZKTeco)"></div>
-      <div class="col-md-3">
-        <select name="connection_type" class="form-select">
-          <option value="TCP_IP">Réseau direct (TCP/IP)</option>
-          <option value="HTTP_WEBHOOK">API / Webhook HTTP</option>
-          <option value="FILE_IMPORT">Import fichier (CSV/USB)</option>
-        </select>
-      </div>
-      <div class="col-md-2"><input type="text" name="ip_address" class="form-control" placeholder="IP (ex: 192.168.1.201)"></div>
-      <div class="col-md-1"><input type="number" name="port" value="4370" class="form-control"></div>
-      <div class="col-md-1"><button type="submit" class="btn btn-primary w-100">+</button></div>
+      <input type="text" name="name" class="form-control" placeholder="Nom (ex: Entrée Principale)" required>
+      <input type="text" name="brand" class="form-control" placeholder="Marque (ex: ZKTeco)">
+      <select name="connection_type" class="form-select">
+        <option value="TCP_IP">Réseau direct (TCP/IP)</option>
+        <option value="HTTP_WEBHOOK">API / Webhook HTTP</option>
+        <option value="FILE_IMPORT">Import fichier (CSV/USB)</option>
+      </select>
+      <input type="text" name="ip_address" class="form-control" placeholder="IP (ex: 192.168.1.201)">
+      <input type="number" name="port" value="4370" class="form-control" style="flex: 0 0 90px;">
+      <button type="submit" class="btn btn-primary erp-btn-fit">Ajouter</button>
     </form>
   </div>
 
-  <div class="card p-3">
-    <table class="table">
-      <thead>
-        <tr><th>Nom</th><th>Marque</th><th>Mode</th><th>IP:Port</th><th>Jeton Webhook</th><th>Dernière synchro</th><th>Action</th></tr>
-      </thead>
-      <tbody>
-        {% for d in devices %}
-        <tr>
-          <td>{{ d.name }}</td>
-          <td>{{ d.brand }}</td>
-          <td>{{ d.get_connection_type_display }}</td>
-          <td>{{ d.ip_address|default:"-" }}:{{ d.port }}</td>
-          <td><code>{{ d.api_token }}</code></td>
-          <td>{{ d.last_sync|date:"d/m/Y H:i"|default:"Jamais" }}</td>
-          <td>
-            {% if d.connection_type == 'TCP_IP' %}
-            <form method="post" action="{% url 'attendance:device_sync' d.id %}">
-              {% csrf_token %}
-              <button type="submit" class="btn btn-sm btn-outline-primary">Synchroniser</button>
-            </form>
-            {% endif %}
-          </td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="7" class="text-center text-muted">Aucune pointeuse configurée.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="erp-card">
+    <div style="margin-bottom: 12px; font-size: 0.88rem; color: #64748b;">
+      URL Webhook : <code>{{ request.scheme }}://{{ request.get_host }}{% url 'attendance:webhook_api' %}</code>
+    </div>
+    <div class="erp-table-wrap">
+      <table class="table">
+        <thead>
+          <tr><th>Nom</th><th>Marque</th><th>Mode</th><th>IP:Port</th><th>Jeton Webhook</th><th>Statut</th><th>Dernière synchro</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for d in devices %}
+          <tr>
+            <td>{{ d.name }}</td>
+            <td>{{ d.brand }}</td>
+            <td>{{ d.get_connection_type_display }}</td>
+            <td>{% if d.connection_type == 'TCP_IP' %}{{ d.ip_address|default:"-" }}:{{ d.port }}{% else %}-{% endif %}</td>
+            <td>
+              <code>{{ d.api_token }}</code>
+              <button type="button" class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText('{{ d.api_token }}')">Copier</button>
+            </td>
+            <td>
+              <span class="erp-badge {% if d.is_active %}ok{% else %}off{% endif %}">
+                {% if d.is_active %}Active{% else %}Inactive{% endif %}
+              </span>
+            </td>
+            <td>{{ d.last_sync|date:"d/m/Y H:i"|default:"Jamais" }}</td>
+            <td>
+              <div class="erp-actions-cell">
+                {% if d.connection_type == 'TCP_IP' %}
+                <form method="post" action="{% url 'attendance:device_sync' d.id %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-primary">Synchroniser</button>
+                </form>
+                {% endif %}
+                <form method="post" action="{% url 'attendance:device_toggle' d.id %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-secondary">{% if d.is_active %}Désactiver{% else %}Activer{% endif %}</button>
+                </form>
+                <form method="post" action="{% url 'attendance:device_delete' d.id %}" onsubmit="return confirm('Supprimer cette pointeuse ?');">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Supprimer</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" style="text-align: center; color: #64748b; padding: 24px;">Aucune pointeuse configurée.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 {% endblock %}
-

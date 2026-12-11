@@ -1,12 +1,17 @@
 import csv
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from .models import AlumniRecord, ArchivedReportCard, SchoolArchiveDocument
+
+
+def _get_active_role(user):
+    return {'ADMIN': 'admin', 'TEACHER': 'prof', 'STUDENT': 'eleve', 'PARENT': 'parent'}.get(user.role, 'admin')
 
 
 def _can_manage_archives(user):
@@ -47,14 +52,34 @@ def archive_dashboard(request):
     if category_filter:
         docs_qs = docs_qs.filter(category=category_filter)
 
+    alumni_paginator = Paginator(alumni_qs, 20)
+    alumni_page = alumni_paginator.get_page(request.GET.get('page'))
+    docs_paginator = Paginator(docs_qs, 15)
+    docs_page = docs_paginator.get_page(request.GET.get('doc_page'))
+
+    current_students = []
+    if q:
+        from accounts.models import StudentProfile
+        current_students = StudentProfile.objects.select_related('user', 'class_room').filter(
+            Q(registration_number__icontains=q)
+            | Q(user__first_name__icontains=q)
+            | Q(user__last_name__icontains=q)
+            | Q(user__username__icontains=q)
+            | Q(class_room__name__icontains=q)
+        )[:20]
+
     return render(request, 'archives/dashboard.html', {
-        'alumni_list': alumni_qs[:100],
-        'documents': docs_qs[:100],
+        'alumni_list': alumni_page,
+        'alumni_page': alumni_page,
+        'documents': docs_page,
+        'docs_page': docs_page,
+        'current_students': current_students,
         'q': q,
         'year_filter': year_filter,
         'category_filter': category_filter,
         'total_alumni': AlumniRecord.objects.count(),
         'total_docs': SchoolArchiveDocument.objects.count(),
+        'active_role': _get_active_role(request.user),
     })
 
 
@@ -79,6 +104,7 @@ def alumni_detail_view(request, alumni_id):
     return render(request, 'archives/alumni_detail.html', {
         'alumni': alumni,
         'report_cards': alumni.report_cards.all(),
+        'active_role': _get_active_role(request.user),
     })
 
 
@@ -214,4 +240,46 @@ def year_end_archive_view(request):
 
     messages.success(request, f"Clôture terminée : {archived_count} élève(s) de {class_name} archivé(s).")
     return redirect('archives:dashboard')
+
+
+@login_required
+@require_POST
+def delete_alumni_view(request, alumni_id):
+    """Supprime un dossier d'ancien élève."""
+    if not _can_manage_archives(request.user):
+        messages.error(request, "Accès refusé.")
+        return redirect('/')
+    alumni = get_object_or_404(AlumniRecord, id=alumni_id)
+    name = alumni.student_name
+    alumni.delete()
+    messages.success(request, f"Dossier de {name} supprimé.")
+    return redirect('archives:dashboard')
+
+
+@login_required
+@require_POST
+def delete_archive_document_view(request, doc_id):
+    """Supprime un document archivé."""
+    if not _can_manage_archives(request.user):
+        messages.error(request, "Accès refusé.")
+        return redirect('/')
+    doc = get_object_or_404(SchoolArchiveDocument, id=doc_id)
+    title = doc.title
+    doc.delete()
+    messages.success(request, f"Document '{title}' supprimé.")
+    return redirect('archives:dashboard')
+
+
+@login_required
+@require_POST
+def delete_report_card_view(request, card_id):
+    """Supprime un bulletin archivé."""
+    if not _can_manage_archives(request.user):
+        messages.error(request, "Accès refusé.")
+        return redirect('/')
+    card = get_object_or_404(ArchivedReportCard, id=card_id)
+    alumni_id = card.alumni_id
+    card.delete()
+    messages.success(request, "Bulletin archivé supprimé.")
+    return redirect('archives:alumni_detail', alumni_id=alumni_id)
 

@@ -1,83 +1,189 @@
-{% extends "base.html" %}
-{% block content %}
-<div class="container-fluid py-4">
-  <div class="d-flex justify-content-between align-items-center mb-4">
+{% extends "dashboard.html" %}
+{% block main_content %}
+<style>
+  .erp-page { padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .erp-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .erp-header h2 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+  .erp-filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; align-items: center; }
+  .erp-filter-row > * { flex: 1 1 160px; }
+  .erp-filter-row .erp-btn-fit { flex: 0 0 auto; }
+  .erp-grid-main { display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 960px) { .erp-grid-main { grid-template-columns: 1fr; } }
+  .erp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .erp-card h5 { margin: 0 0 14px 0; font-size: 1.05rem; font-weight: 600; }
+  .erp-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .erp-form-grid .full { grid-column: 1 / -1; }
+  .erp-table-wrap { overflow-x: auto; }
+  .erp-actions-cell { display: flex; gap: 6px; flex-wrap: wrap; }
+  .erp-doc-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+  .erp-doc-item:last-child { border-bottom: none; }
+  .erp-pagination { display: flex; justify-content: center; gap: 8px; margin-top: 14px; align-items: center; }
+</style>
+
+<div class="erp-page">
+  <div class="erp-header">
     <h2>Archives &amp; Anciens Élèves</h2>
-    <a href="{% url 'archives:export_alumni_csv' %}" class="btn btn-success">Exporter Anciens Élèves (CSV)</a>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+      <a href="/" class="btn btn-outline-secondary">Retour au site</a>
+      <a href="{% url 'archives:export_alumni_csv' %}" class="btn btn-success">Exporter Anciens Élèves (CSV)</a>
+    </div>
   </div>
 
-  <form method="get" class="row g-2 mb-4">
-    <div class="col-md-5"><input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Rechercher par nom, matricule, classe ou référence..."></div>
-    <div class="col-md-3"><input type="text" name="year" value="{{ year_filter }}" class="form-control" placeholder="Année (ex: 2023)"></div>
-    <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">Rechercher</button></div>
+  <form method="get" class="erp-filter-row">
+    <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Rechercher par nom, matricule, classe ou référence..." style="flex: 2 1 260px;">
+    <input type="text" name="year" value="{{ year_filter }}" class="form-control" placeholder="Année (ex: 2023)">
+    <select name="category" class="form-select">
+      <option value="">Toutes catégories (documents)</option>
+      <option value="ADMIN" {% if category_filter == 'ADMIN' %}selected{% endif %}>Administratif</option>
+      <option value="PEDAGOGIC" {% if category_filter == 'PEDAGOGIC' %}selected{% endif %}>Pédagogique</option>
+      <option value="FINANCIAL" {% if category_filter == 'FINANCIAL' %}selected{% endif %}>Financier</option>
+      <option value="LEGAL" {% if category_filter == 'LEGAL' %}selected{% endif %}>Juridique</option>
+    </select>
+    <button type="submit" class="btn btn-primary erp-btn-fit">Rechercher</button>
   </form>
 
-  <div class="row">
-    <div class="col-md-7">
-      <div class="card p-3 mb-4">
-        <h5>Anciens Élèves ({{ total_alumni }})</h5>
-        <table class="table table-sm table-hover">
-          <thead><tr><th>Matricule</th><th>Nom</th><th>Dernière classe</th><th>Sortie</th><th>Action</th></tr></thead>
+  <div class="erp-grid-main">
+    <div>
+      {% if current_students %}
+      <div class="erp-card">
+        <h5>Élèves actuels correspondants ({{ current_students|length }})</h5>
+        <div class="erp-table-wrap">
+          <table class="table">
+            <thead><tr><th>Matricule</th><th>Nom</th><th>Classe</th><th>Action</th></tr></thead>
+            <tbody>
+              {% for st in current_students %}
+              <tr>
+                <td><code>{{ st.registration_number }}</code></td>
+                <td>{{ st.user.get_full_name|default:st.user.username }}</td>
+                <td>{{ st.class_room.name|default:"-" }}</td>
+                <td>
+                  <form method="post" action="{% url 'archives:create_alumni' %}" style="display:inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="student_name" value="{{ st.user.get_full_name|default:st.user.username }}">
+                    <input type="hidden" name="registration_number" value="{{ st.registration_number }}">
+                    <input type="hidden" name="last_class" value="{{ st.class_room.name|default:'-' }}">
+                    <input type="hidden" name="exit_year" value="2026">
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Archiver</button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="erp-card">
+      <h5>Anciens Élèves ({{ total_alumni }})</h5>
+      <div class="erp-table-wrap">
+        <table class="table">
+          <thead><tr><th>Matricule</th><th>Nom</th><th>Dernière classe</th><th>Sortie</th><th>Actions</th></tr></thead>
           <tbody>
             {% for a in alumni_list %}
             <tr>
-              <td>{{ a.registration_number }}</td>
+              <td><code>{{ a.registration_number }}</code></td>
               <td>{{ a.student_name }}</td>
               <td>{{ a.last_class }}</td>
               <td>{{ a.exit_year }}</td>
-              <td><a href="{% url 'archives:alumni_detail' a.id %}" class="btn btn-sm btn-outline-primary">Dossier &amp; Bulletins</a></td>
+              <td>
+                <div class="erp-actions-cell">
+                  <a href="{% url 'archives:alumni_detail' a.id %}" class="btn btn-sm btn-outline-primary">Dossier</a>
+                  <form method="post" action="{% url 'archives:delete_alumni' a.id %}" onsubmit="return confirm('Supprimer ce dossier ?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Supprimer</button>
+                  </form>
+                </div>
+              </td>
             </tr>
             {% empty %}
-            <tr><td colspan="5" class="text-muted text-center">Aucun dossier trouvé.</td></tr>
+            <tr><td colspan="5" style="text-align: center; color: #64748b; padding: 24px;">Aucun dossier trouvé.</td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
+      {% if alumni_page.has_other_pages %}
+      <div class="erp-pagination">
+        {% if alumni_page.has_previous %}
+        <a class="btn btn-sm btn-outline-secondary" href="?page={{ alumni_page.previous_page_number }}&q={{ q }}&year={{ year_filter }}&category={{ category_filter }}">Précédent</a>
+        {% endif %}
+        <span>Page {{ alumni_page.number }} / {{ alumni_page.paginator.num_pages }}</span>
+        {% if alumni_page.has_next %}
+        <a class="btn btn-sm btn-outline-secondary" href="?page={{ alumni_page.next_page_number }}&q={{ q }}&year={{ year_filter }}&category={{ category_filter }}">Suivant</a>
+        {% endif %}
+      </div>
+      {% endif %}
+      </div>
     </div>
 
-    <div class="col-md-5">
-      <div class="card p-3 mb-4">
+    <div>
+      <div class="erp-card">
         <h5>Archiver un ancien élève</h5>
-        <form method="post" action="{% url 'archives:create_alumni' %}" class="row g-2">
+        <form method="post" action="{% url 'archives:create_alumni' %}" class="erp-form-grid">
           {% csrf_token %}
-          <div class="col-12"><input type="text" name="student_name" class="form-control" placeholder="Nom complet" required></div>
-          <div class="col-6"><input type="text" name="registration_number" class="form-control" placeholder="Matricule" required></div>
-          <div class="col-6"><input type="text" name="exit_year" class="form-control" placeholder="Année sortie (ex: 2024)" required></div>
-          <div class="col-12"><input type="text" name="last_class" class="form-control" placeholder="Dernière classe" required></div>
-          <div class="col-12"><button type="submit" class="btn btn-primary w-100">Archiver</button></div>
+          <input type="text" name="student_name" class="form-control full" placeholder="Nom complet" required>
+          <input type="text" name="registration_number" class="form-control" placeholder="Matricule" required>
+          <input type="text" name="exit_year" class="form-control" placeholder="Année sortie (ex: 2024)" required>
+          <input type="text" name="last_class" class="form-control" placeholder="Dernière classe" required>
+          <select name="final_decision" class="form-select">
+            <option value="GRADUATED">Diplômé / Admis</option>
+            <option value="TRANSFERRED">Transféré</option>
+            <option value="LEFT">Départ volontaire</option>
+            <option value="EXPELLED">Exclu</option>
+          </select>
+          <button type="submit" class="btn btn-primary full">Archiver</button>
         </form>
       </div>
 
-      <div class="card p-3">
+      <div class="erp-card">
         <h5>Documents de l'école ({{ total_docs }})</h5>
-        <form method="post" action="{% url 'archives:upload_document' %}" enctype="multipart/form-data" class="row g-2 mb-3">
+        <form method="post" action="{% url 'archives:upload_document' %}" enctype="multipart/form-data" class="erp-form-grid" style="margin-bottom: 16px;">
           {% csrf_token %}
-          <div class="col-12"><input type="text" name="title" class="form-control" placeholder="Titre du document" required></div>
-          <div class="col-6">
-            <select name="category" class="form-select">
-              <option value="ADMIN">Administratif</option>
-              <option value="PEDAGOGIC">Pédagogique</option>
-              <option value="FINANCIAL">Financier</option>
-              <option value="LEGAL">Juridique</option>
-            </select>
-          </div>
-          <div class="col-6"><input type="text" name="academic_year" class="form-control" placeholder="Année"></div>
-          <div class="col-12"><input type="file" name="file" class="form-control" required></div>
-          <div class="col-12"><button type="submit" class="btn btn-secondary w-100">Ajouter aux archives</button></div>
+          <input type="text" name="title" class="form-control full" placeholder="Titre du document" required>
+          <select name="category" class="form-select">
+            <option value="ADMIN">Administratif</option>
+            <option value="PEDAGOGIC">Pédagogique</option>
+            <option value="FINANCIAL">Financier</option>
+            <option value="LEGAL">Juridique</option>
+          </select>
+          <input type="text" name="academic_year" class="form-control" placeholder="Année">
+          <input type="file" name="file" class="form-control full" required>
+          <button type="submit" class="btn btn-secondary full">Ajouter aux archives</button>
         </form>
-        <ul class="list-group list-group-flush">
+
+        <div>
           {% for doc in documents %}
-          <li class="list-group-item d-flex justify-content-between align-items-center">
-            <span><strong>{{ doc.reference_code }}</strong> - {{ doc.title }}</span>
-            <a href="{{ doc.file.url }}" target="_blank" class="btn btn-sm btn-outline-secondary">Ouvrir</a>
-          </li>
+          <div class="erp-doc-item">
+            <div>
+              <strong>{{ doc.reference_code }}</strong> - {{ doc.title }}
+              <div style="font-size: 0.82rem; color: #64748b;">{{ doc.get_category_display }}{% if doc.academic_year %} · {{ doc.academic_year }}{% endif %}</div>
+            </div>
+            <div class="erp-actions-cell">
+              <a href="{{ doc.file.url }}" target="_blank" class="btn btn-sm btn-outline-secondary">Ouvrir</a>
+              <form method="post" action="{% url 'archives:delete_document' doc.id %}" onsubmit="return confirm('Supprimer ce document ?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">×</button>
+              </form>
+            </div>
+          </div>
           {% empty %}
-          <li class="list-group-item text-muted">Aucun document archivé.</li>
+          <div style="color: #64748b; text-align: center; padding: 12px;">Aucun document archivé.</div>
           {% endfor %}
-        </ul>
+        </div>
+
+        {% if docs_page.has_other_pages %}
+        <div class="erp-pagination">
+          {% if docs_page.has_previous %}
+          <a class="btn btn-sm btn-outline-secondary" href="?doc_page={{ docs_page.previous_page_number }}&q={{ q }}&year={{ year_filter }}&category={{ category_filter }}">Précédent</a>
+          {% endif %}
+          <span>Page {{ docs_page.number }} / {{ docs_page.paginator.num_pages }}</span>
+          {% if docs_page.has_next %}
+          <a class="btn btn-sm btn-outline-secondary" href="?doc_page={{ docs_page.next_page_number }}&q={{ q }}&year={{ year_filter }}&category={{ category_filter }}">Suivant</a>
+          {% endif %}
+        </div>
+        {% endif %}
       </div>
     </div>
   </div>
 </div>
 {% endblock %}
-

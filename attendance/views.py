@@ -2,7 +2,9 @@ import csv
 import json
 from datetime import datetime
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -12,6 +14,10 @@ from django.views.decorators.http import require_POST
 
 from .models import AttendanceLog, AttendanceScheduleRule, PointeuseDevice
 from .services import import_csv_punches, record_punch, sync_tcp_device
+
+
+def _get_active_role(user):
+    return {'ADMIN': 'admin', 'TEACHER': 'prof', 'STUDENT': 'eleve', 'PARENT': 'parent'}.get(user.role, 'admin')
 
 
 def _can_view_all_attendance(user):
@@ -27,22 +33,51 @@ def attendance_dashboard(request):
     """Tableau de bord des présences (filtré selon le rôle et la hiérarchie)."""
     can_manage = _can_view_all_attendance(request.user)
 
-    if request.method == 'POST' and request.POST.get('action') == 'manual_punch':
+    if request.method == 'POST':
+        action = request.POST.get('action')
         if not can_manage:
-            messages.error(request, "Accès refusé : vous n'avez pas la permission d'enregistrer un pointage manuel.")
+            messages.error(request, "Accès refusé : vous n'avez pas la permission d'effectuer cette action.")
             return redirect('attendance:dashboard')
-        badge_id = request.POST.get('badge_id', '').strip()
-        punch_type = request.POST.get('punch_type', 'IN')
-        notes = request.POST.get('notes', '').strip()
-        if badge_id:
-            record_punch(badge_id=badge_id, punch_type=punch_type, source='MANUAL', notes=notes)
-            messages.success(request, f"Pointage enregistré pour le badge #{badge_id}.")
-        else:
-            messages.error(request, "Veuillez saisir un ID de badge.")
-        return redirect('attendance:dashboard')
+
+        if action == 'manual_punch':
+            badge_id = request.POST.get('badge_id', '').strip()
+            user_id = request.POST.get('user_id', '').strip()
+            punch_type = request.POST.get('punch_type', 'IN')
+            notes = request.POST.get('notes', '').strip()
+            if not badge_id and user_id:
+                User = get_user_model()
+                target_user = User.objects.filter(id=user_id).first()
+                if target_user:
+                    badge_id = target_user.badge_id or f"USR-{target_user.id}"
+                    if not target_user.badge_id:
+                        target_user.badge_id = badge_id
+                        target_user.save(update_fields=['badge_id'])
+            if badge_id:
+                record_punch(badge_id=badge_id, punch_type=punch_type, source='MANUAL', notes=notes)
+                messages.success(request, f"Pointage enregistré pour le badge #{badge_id}.")
+            else:
+                messages.error(request, "Veuillez saisir un ID de badge ou sélectionner un utilisateur.")
+            return redirect('attendance:dashboard')
+
+        if action == 'map_badge':
+            badge_id = request.POST.get('badge_id', '').strip()
+            user_id = request.POST.get('user_id', '').strip()
+            if badge_id and user_id:
+                User = get_user_model()
+                target_user = get_object_or_404(User, id=user_id)
+                target_user.badge_id = badge_id
+                target_user.save(update_fields=['badge_id'])
+                updated = AttendanceLog.objects.filter(badge_id=badge_id, user__isnull=True).update(user=target_user)
+                messages.success(request, f"Badge #{badge_id} associé à {target_user.get_full_name() or target_user.username} ({updated} pointage(s) mis à jour).")
+            else:
+                messages.error(request, "Veuillez sélectionner un badge et un utilisateur.")
+            return redirect('attendance:dashboard')
 
     role_filter = request.GET.get('role', '')
     date_filter = request.GET.get('date', timezone.localdate().isoformat())
+    status_filter = request.GET.get('status', '')
+    punch_type_filter = request.GET.get('punch_type', '')
+    q = request.GET.get('q', '').strip()
 
     logs = AttendanceLog.objects.select_related('user', 'device')
     if not can_manage:
@@ -57,17 +92,49 @@ def attendance_dashboard(request):
         logs = logs.filter(timestamp__date=date_filter)
     if role_filter and can_manage:
         logs = logs.filter(user__role=role_filter)
+    if status_filter:
+        logs = logs.filter(status=status_filter)
+    if punch_type_filter:
+        logs = logs.filter(punch_type=punch_type_filter)
+    if q:
+        logs = logs.filter(
+            Q(badge_id__icontains=q)
+            | Q(user__first_name__icontains=q)
+            | Q(user__last_name__icontains=q)
+            | Q(user__username__icontains=q)
+        )
+
+    total_today = logs.count()
+    late_today = logs.filter(status='LATE').count()
+    unmapped_count = logs.filter(user__isnull=True).count() if can_manage else 0
+
+    paginator = Paginator(logs, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
+    User = get_user_model()
+    users_list = User.objects.filter(is_active=True).order_by('first_name', 'last_name', 'username') if can_manage else User.objects.none()
+    unmapped_badges = (
+        AttendanceLog.objects.filter(user__isnull=True).values_list('badge_id', flat=True).distinct()[:50]
+        if can_manage else []
+    )
 
     context = {
-        'logs': logs[:200],
+        'logs': page_obj,
+        'page_obj': page_obj,
         'devices': PointeuseDevice.objects.all() if can_manage else PointeuseDevice.objects.none(),
         'rules': AttendanceScheduleRule.objects.all(),
+        'users_list': users_list,
+        'unmapped_badges': unmapped_badges,
         'role_filter': role_filter,
         'date_filter': date_filter,
+        'status_filter': status_filter,
+        'punch_type_filter': punch_type_filter,
+        'q': q,
         'can_manage': can_manage,
-        'total_today': logs.count(),
-        'late_today': logs.filter(status='LATE').count(),
-        'unmapped_count': logs.filter(user__isnull=True).count() if can_manage else 0,
+        'active_role': _get_active_role(request.user),
+        'total_today': total_today,
+        'late_today': late_today,
+        'unmapped_count': unmapped_count,
     }
     return render(request, 'attendance/dashboard.html', context)
 
@@ -94,6 +161,7 @@ def device_list_view(request):
 
     return render(request, 'attendance/devices.html', {
         'devices': PointeuseDevice.objects.all(),
+        'active_role': _get_active_role(request.user),
     })
 
 
@@ -107,6 +175,29 @@ def device_sync_view(request, device_id):
         messages.error(request, err)
     else:
         messages.success(request, f"Synchronisation terminée : {created} nouveau(x) pointage(s).")
+    return redirect('attendance:devices')
+
+
+@login_required
+@require_POST
+def device_toggle_view(request, device_id):
+    """Active ou désactive une pointeuse."""
+    device = get_object_or_404(PointeuseDevice, id=device_id)
+    device.is_active = not device.is_active
+    device.save(update_fields=['is_active'])
+    state = "activée" if device.is_active else "désactivée"
+    messages.success(request, f"Pointeuse '{device.name}' {state}.")
+    return redirect('attendance:devices')
+
+
+@login_required
+@require_POST
+def device_delete_view(request, device_id):
+    """Supprime une pointeuse."""
+    device = get_object_or_404(PointeuseDevice, id=device_id)
+    name = device.name
+    device.delete()
+    messages.success(request, f"Pointeuse '{name}' supprimée.")
     return redirect('attendance:devices')
 
 

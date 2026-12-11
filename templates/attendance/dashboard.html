@@ -1,101 +1,184 @@
-{% extends "base.html" %}
-{% block content %}
-<div class="container-fluid py-4">
-  <div class="d-flex justify-content-between align-items-center mb-4">
+{% extends "dashboard.html" %}
+{% block main_content %}
+<style>
+  .erp-page { padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .erp-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .erp-header h2 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+  .erp-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .erp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
+  .erp-stat-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; }
+  .erp-stat-label { font-size: 0.9rem; color: #64748b; font-weight: 500; }
+  .erp-stat-value { font-size: 1.5rem; font-weight: 700; color: #0f172a; }
+  .erp-stat-value.warn { color: #d97706; }
+  .erp-stat-value.danger { color: #dc2626; }
+  .erp-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; margin-bottom: 20px; }
+  .erp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
+  .erp-card h5 { margin: 0 0 14px 0; font-size: 1.05rem; font-weight: 600; }
+  .erp-form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .erp-form-row > * { flex: 1 1 140px; }
+  .erp-form-row .erp-btn-fit { flex: 0 0 auto; }
+  .erp-filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+  .erp-filter-row > * { flex: 1 1 150px; }
+  .erp-filter-row .erp-btn-fit { flex: 0 0 auto; }
+  .erp-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+  .erp-badge.ok { background: #dcfce7; color: #166534; }
+  .erp-badge.late { background: #fef3c7; color: #92400e; }
+  .erp-table-wrap { overflow-x: auto; }
+  .erp-pagination { display: flex; justify-content: center; gap: 8px; margin-top: 16px; align-items: center; }
+</style>
+
+<div class="erp-page">
+  <div class="erp-header">
     <h2>Pointeuse &amp; Présences</h2>
-    {% if can_manage %}
-    <div>
-      <a href="{% url 'attendance:devices' %}" class="btn btn-outline-primary me-2">Gérer les pointeuses</a>
+    <div class="erp-actions">
+      <a href="/" class="btn btn-outline-secondary">Retour au site</a>
+      {% if can_manage %}
+      <a href="{% url 'attendance:devices' %}" class="btn btn-outline-primary">Gérer les pointeuses</a>
       <a href="{% url 'attendance:export_csv' %}?date={{ date_filter }}&role={{ role_filter }}" class="btn btn-success">Exporter CSV</a>
+      {% endif %}
     </div>
-    {% endif %}
   </div>
 
-  <div class="row mb-4">
-    <div class="col-md-4"><div class="card p-3"><strong>Pointages du jour :</strong> {{ total_today }}</div></div>
-    <div class="col-md-4"><div class="card p-3 text-warning"><strong>Retards :</strong> {{ late_today }}</div></div>
+  <div class="erp-stats">
+    <div class="erp-stat-card">
+      <span class="erp-stat-label">Pointages filtrés</span>
+      <span class="erp-stat-value">{{ total_today }}</span>
+    </div>
+    <div class="erp-stat-card">
+      <span class="erp-stat-label">Retards</span>
+      <span class="erp-stat-value warn">{{ late_today }}</span>
+    </div>
     {% if can_manage %}
-    <div class="col-md-4"><div class="card p-3 text-danger"><strong>Badges non associés :</strong> {{ unmapped_count }}</div></div>
+    <div class="erp-stat-card">
+      <span class="erp-stat-label">Badges non associés</span>
+      <span class="erp-stat-value danger">{{ unmapped_count }}</span>
+    </div>
     {% endif %}
   </div>
 
   {% if can_manage %}
-  <div class="row mb-4">
-    <div class="col-md-6">
-      <div class="card p-3">
-        <h5>Pointage manuel</h5>
-        <form method="post" class="row g-2">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="manual_punch">
-          <div class="col-md-4"><input type="text" name="badge_id" class="form-control" placeholder="ID Badge" required></div>
-          <div class="col-md-3">
-            <select name="punch_type" class="form-select">
-              <option value="IN">Entrée</option>
-              <option value="OUT">Sortie</option>
-            </select>
-          </div>
-          <div class="col-md-3"><input type="text" name="notes" class="form-control" placeholder="Note"></div>
-          <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">OK</button></div>
-        </form>
-      </div>
+  <div class="erp-grid-2">
+    <div class="erp-card">
+      <h5>Pointage manuel</h5>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="manual_punch">
+        <div class="erp-form-row" style="margin-bottom: 10px;">
+          <select name="user_id" class="form-select">
+            <option value="">-- Choisir un utilisateur --</option>
+            {% for u in users_list %}
+            <option value="{{ u.id }}">{{ u.get_full_name|default:u.username }}{% if u.badge_id %} (#{{ u.badge_id }}){% endif %}</option>
+            {% endfor %}
+          </select>
+          <input type="text" name="badge_id" class="form-control" placeholder="ou ID Badge">
+          <select name="punch_type" class="form-select" style="flex: 0 0 110px;">
+            <option value="IN">Entrée</option>
+            <option value="OUT">Sortie</option>
+          </select>
+          <button type="submit" class="btn btn-primary erp-btn-fit">OK</button>
+        </div>
+        <input type="text" name="notes" class="form-control" placeholder="Note optionnelle (ex: oubli de badge)">
+      </form>
     </div>
-    <div class="col-md-6">
-      <div class="card p-3">
-        <h5>Import fichier CSV (clé USB / logiciel pointeuse)</h5>
-        <form method="post" action="{% url 'attendance:import_csv' %}" enctype="multipart/form-data" class="row g-2">
-          {% csrf_token %}
-          <div class="col-md-5"><input type="file" name="csv_file" accept=".csv" class="form-control" required></div>
-          <div class="col-md-4">
-            <select name="device_id" class="form-select">
-              <option value="">-- Pointeuse --</option>
-              {% for d in devices %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
-            </select>
-          </div>
-          <div class="col-md-3"><button type="submit" class="btn btn-secondary w-100">Importer</button></div>
-        </form>
-      </div>
+
+    <div class="erp-card">
+      <h5>Import fichier CSV (clé USB / logiciel pointeuse)</h5>
+      <form method="post" action="{% url 'attendance:import_csv' %}" enctype="multipart/form-data" class="erp-form-row">
+        {% csrf_token %}
+        <input type="file" name="csv_file" accept=".csv" class="form-control" required>
+        <select name="device_id" class="form-select">
+          <option value="">-- Pointeuse --</option>
+          {% for d in devices %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+        </select>
+        <button type="submit" class="btn btn-secondary erp-btn-fit">Importer</button>
+      </form>
+
+      {% if unmapped_badges %}
+      <hr style="margin: 14px 0; border-color: #e2e8f0;">
+      <h5 style="color: #dc2626; font-size: 0.95rem;">Associer un badge inconnu</h5>
+      <form method="post" class="erp-form-row">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="map_badge">
+        <select name="badge_id" class="form-select" required>
+          <option value="">-- Badge --</option>
+          {% for b in unmapped_badges %}<option value="{{ b }}">#{{ b }}</option>{% endfor %}
+        </select>
+        <select name="user_id" class="form-select" required>
+          <option value="">-- Utilisateur --</option>
+          {% for u in users_list %}
+          <option value="{{ u.id }}">{{ u.get_full_name|default:u.username }} ({{ u.get_role_display }})</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-outline-danger erp-btn-fit">Associer</button>
+      </form>
+      {% endif %}
     </div>
   </div>
   {% endif %}
 
-  <div class="card p-3">
-    <form method="get" class="row g-2 mb-3">
-      <div class="col-md-3"><input type="date" name="date" value="{{ date_filter }}" class="form-control"></div>
-      <div class="col-md-3">
-        <select name="role" class="form-select">
-          <option value="">Tous les rôles</option>
-          <option value="STUDENT" {% if role_filter == 'STUDENT' %}selected{% endif %}>Élèves</option>
-          <option value="TEACHER" {% if role_filter == 'TEACHER' %}selected{% endif %}>Professeurs</option>
-          <option value="STAFF" {% if role_filter == 'STAFF' %}selected{% endif %}>Personnel</option>
-          <option value="ADMIN" {% if role_filter == 'ADMIN' %}selected{% endif %}>Administration</option>
-        </select>
-      </div>
-      <div class="col-md-2"><button type="submit" class="btn btn-outline-secondary w-100">Filtrer</button></div>
+  <div class="erp-card">
+    <form method="get" class="erp-filter-row">
+      <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Nom ou ID badge...">
+      <input type="date" name="date" value="{{ date_filter }}" class="form-control">
+      {% if can_manage %}
+      <select name="role" class="form-select">
+        <option value="">Tous les rôles</option>
+        <option value="STUDENT" {% if role_filter == 'STUDENT' %}selected{% endif %}>Élèves</option>
+        <option value="TEACHER" {% if role_filter == 'TEACHER' %}selected{% endif %}>Professeurs</option>
+        <option value="STAFF" {% if role_filter == 'STAFF' %}selected{% endif %}>Personnel</option>
+        <option value="ADMIN" {% if role_filter == 'ADMIN' %}selected{% endif %}>Administration</option>
+      </select>
+      {% endif %}
+      <select name="status" class="form-select">
+        <option value="">Tous statuts</option>
+        <option value="ON_TIME" {% if status_filter == 'ON_TIME' %}selected{% endif %}>À l'heure</option>
+        <option value="LATE" {% if status_filter == 'LATE' %}selected{% endif %}>En retard</option>
+      </select>
+      <select name="punch_type" class="form-select">
+        <option value="">Entrée &amp; Sortie</option>
+        <option value="IN" {% if punch_type_filter == 'IN' %}selected{% endif %}>Entrée</option>
+        <option value="OUT" {% if punch_type_filter == 'OUT' %}selected{% endif %}>Sortie</option>
+      </select>
+      <button type="submit" class="btn btn-outline-secondary erp-btn-fit">Filtrer</button>
     </form>
 
-    <table class="table table-striped">
-      <thead>
-        <tr>
-          <th>Heure</th><th>Badge</th><th>Nom</th><th>Rôle</th><th>Type</th><th>Statut</th><th>Source</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for log in logs %}
-        <tr>
-          <td>{{ log.timestamp|date:"d/m/Y H:i" }}</td>
-          <td>{{ log.badge_id }}</td>
-          <td>{{ log.user.get_full_name|default:"Non associé" }}</td>
-          <td>{{ log.user.get_role_display|default:"-" }}</td>
-          <td>{{ log.get_punch_type_display }}</td>
-          <td><span class="badge {% if log.status == 'LATE' %}bg-warning{% else %}bg-success{% endif %}">{{ log.get_status_display }}</span></td>
-          <td>{{ log.get_source_display }}</td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="7" class="text-center text-muted">Aucun pointage trouvé.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="erp-table-wrap">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>Heure</th><th>Badge</th><th>Nom</th><th>Rôle</th><th>Type</th><th>Statut</th><th>Source / Pointeuse</th><th>Notes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+          <tr>
+            <td>{{ log.timestamp|date:"d/m/Y H:i" }}</td>
+            <td><code>{{ log.badge_id }}</code></td>
+            <td>{% if log.user %}{{ log.user.get_full_name|default:log.user.username }}{% else %}Non associé{% endif %}</td>
+            <td>{{ log.user.get_role_display|default:"-" }}</td>
+            <td>{{ log.get_punch_type_display }}</td>
+            <td><span class="erp-badge {% if log.status == 'LATE' %}late{% else %}ok{% endif %}">{{ log.get_status_display }}</span></td>
+            <td>{{ log.get_source_display }}{% if log.device %} <small>({{ log.device.name }})</small>{% endif %}</td>
+            <td><small>{{ log.notes|default:"-" }}</small></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" style="text-align: center; color: #64748b; padding: 24px;">Aucun pointage trouvé.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <div class="erp-pagination">
+      {% if page_obj.has_previous %}
+      <a class="btn btn-sm btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}&q={{ q }}&date={{ date_filter }}&role={{ role_filter }}&status={{ status_filter }}&punch_type={{ punch_type_filter }}">Précédent</a>
+      {% endif %}
+      <span>Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+      {% if page_obj.has_next %}
+      <a class="btn btn-sm btn-outline-secondary" href="?page={{ page_obj.next_page_number }}&q={{ q }}&date={{ date_filter }}&role={{ role_filter }}&status={{ status_filter }}&punch_type={{ punch_type_filter }}">Suivant</a>
+      {% endif %}
+    </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}
-

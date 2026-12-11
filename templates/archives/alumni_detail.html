@@ -1,52 +1,78 @@
-{% extends "base.html" %}
-{% block content %}
-<div class="container-fluid py-4">
-  <div class="d-flex justify-content-between align-items-center mb-4">
+{% extends "dashboard.html" %}
+{% block main_content %}
+<style>
+  .erp-page { padding: 24px; max-width: 1400px; margin: 0 auto; }
+  .erp-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .erp-header h2 { margin: 0; font-size: 1.5rem; font-weight: 700; }
+  .erp-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .erp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .erp-card h5 { margin: 0 0 14px 0; font-size: 1.05rem; font-weight: 600; }
+  .erp-form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .erp-form-row > * { flex: 1 1 130px; }
+  .erp-form-row .erp-btn-fit { flex: 0 0 auto; }
+  .erp-table-wrap { overflow-x: auto; }
+</style>
+
+<div class="erp-page">
+  <div class="erp-header">
     <h2>Dossier Ancien Élève : {{ alumni.student_name }}</h2>
-    <div>
-      <a href="{% url 'archives:alumni_attestation' alumni.id %}" target="_blank" class="btn btn-primary me-2">Imprimer Attestation</a>
+    <div class="erp-actions">
+      <a href="{% url 'archives:alumni_attestation' alumni.id %}" target="_blank" class="btn btn-primary">Imprimer Attestation</a>
       <a href="{% url 'archives:dashboard' %}" class="btn btn-outline-secondary">Retour aux archives</a>
     </div>
   </div>
 
-  <div class="card p-3 mb-4">
-    <p><strong>Matricule :</strong> {{ alumni.registration_number }} | <strong>Dernière classe :</strong> {{ alumni.last_class }} | <strong>Année de sortie :</strong> {{ alumni.exit_year }}</p>
-    <p><strong>Décision :</strong> {{ alumni.get_final_decision_display }} | <strong>Code de vérification :</strong> <code>{{ alumni.verification_code }}</code></p>
+  <div class="erp-card">
+    <p style="margin-bottom: 8px;"><strong>Matricule :</strong> {{ alumni.registration_number }} | <strong>Dernière classe :</strong> {{ alumni.last_class }} | <strong>Année de sortie :</strong> {{ alumni.exit_year }}</p>
+    <p style="margin-bottom: 0;">
+      <strong>Décision :</strong> {{ alumni.get_final_decision_display }} |
+      <strong>Code de vérification :</strong> <code>{{ alumni.verification_code }}</code>
+      <button type="button" class="btn btn-sm btn-outline-secondary" onclick="navigator.clipboard.writeText('{{ alumni.verification_code }}')">Copier</button>
+      <a href="{% url 'archives:verify_document' alumni.verification_code %}" target="_blank" class="btn btn-sm btn-outline-primary">Vérifier</a>
+    </p>
   </div>
 
-  <div class="card p-3 mb-4">
+  <div class="erp-card">
     <h5>Ajouter un bulletin archivé</h5>
-    <form method="post" enctype="multipart/form-data" class="row g-2">
+    <form method="post" enctype="multipart/form-data" class="erp-form-row">
       {% csrf_token %}
-      <div class="col-md-2"><input type="text" name="academic_year" class="form-control" placeholder="Année (2023-2024)" required></div>
-      <div class="col-md-2"><input type="text" name="class_name" class="form-control" placeholder="Classe" required></div>
-      <div class="col-md-2"><input type="text" name="term" class="form-control" placeholder="Trimestre 1" required></div>
-      <div class="col-md-2"><input type="number" step="0.01" name="average" class="form-control" placeholder="Moyenne"></div>
-      <div class="col-md-2"><input type="file" name="pdf_file" class="form-control"></div>
-      <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">Ajouter</button></div>
+      <input type="text" name="academic_year" class="form-control" placeholder="Année (2023-2024)" required>
+      <input type="text" name="class_name" class="form-control" placeholder="Classe" required>
+      <input type="text" name="term" class="form-control" placeholder="Trimestre 1" required>
+      <input type="number" step="0.01" name="average" class="form-control" placeholder="Moyenne">
+      <input type="text" name="rank" class="form-control" placeholder="Rang" style="flex: 0 0 90px;">
+      <input type="file" name="pdf_file" class="form-control">
+      <button type="submit" class="btn btn-primary erp-btn-fit">Ajouter</button>
     </form>
   </div>
 
-  <div class="card p-3">
+  <div class="erp-card">
     <h5>Bulletins archivés</h5>
-    <table class="table">
-      <thead><tr><th>Année</th><th>Classe</th><th>Période</th><th>Moyenne</th><th>Rang</th><th>PDF</th></tr></thead>
-      <tbody>
-        {% for rc in report_cards %}
-        <tr>
-          <td>{{ rc.academic_year }}</td>
-          <td>{{ rc.class_name }}</td>
-          <td>{{ rc.term }}</td>
-          <td>{{ rc.average|default:"-" }}</td>
-          <td>{{ rc.rank|default:"-" }}</td>
-          <td>{% if rc.pdf_file %}<a href="{{ rc.pdf_file.url }}" target="_blank" class="btn btn-sm btn-outline-primary">Télécharger</a>{% else %}-{% endif %}</td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="6" class="text-muted text-center">Aucun bulletin enregistré.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+    <div class="erp-table-wrap">
+      <table class="table">
+        <thead><tr><th>Année</th><th>Classe</th><th>Période</th><th>Moyenne</th><th>Rang</th><th>PDF</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for rc in report_cards %}
+          <tr>
+            <td>{{ rc.academic_year }}</td>
+            <td>{{ rc.class_name }}</td>
+            <td>{{ rc.term }}</td>
+            <td>{{ rc.average|default:"-" }}</td>
+            <td>{{ rc.rank|default:"-" }}</td>
+            <td>{% if rc.pdf_file %}<a href="{{ rc.pdf_file.url }}" target="_blank" class="btn btn-sm btn-outline-primary">Télécharger</a>{% else %}-{% endif %}</td>
+            <td>
+              <form method="post" action="{% url 'archives:delete_report_card' rc.id %}" onsubmit="return confirm('Supprimer ce bulletin ?');">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">Supprimer</button>
+              </form>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="7" style="text-align: center; color: #64748b; padding: 24px;">Aucun bulletin enregistré.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 {% endblock %}
-
