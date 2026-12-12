@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand
 from django.utils import timezone
-from accounts.models import User, SchoolClass, StudentProfile, TeacherProfile, ParentProfile
+from accounts.models import User, StaffPosition, SchoolClass, StudentProfile, TeacherProfile, ParentProfile
 from attendance.models import PointeuseDevice, AttendanceLog
 from archives.models import AlumniRecord, ArchivedReportCard
 
@@ -9,6 +9,27 @@ class Command(BaseCommand):
     help = "Génère des données de démonstration complètes pour présentation client."
 
     def handle(self, *args, **options):
+        # 0. Hiérarchie de l'établissement
+        hierarchy = [
+            (1, 'Directeur général', 'Direction Générale', True, True, True),
+            (2, 'Directeur général adjoint', 'Direction Générale', True, True, True),
+            (3, 'Président de la commission scientifique', 'Commission Scientifique', True, True, True),
+            (4, 'Directeur des études', 'Direction des Études', True, True, True),
+            (5, 'Responsable Communication', 'Communication', False, False, False),
+            (6, 'Responsable Comptabilité', 'Comptabilité', False, False, True),
+        ]
+        for lvl, name, dept, leaves, att, arch in hierarchy:
+            StaffPosition.objects.update_or_create(
+                name=name,
+                defaults={
+                    'level': lvl,
+                    'department': dept,
+                    'can_validate_leaves': leaves,
+                    'can_view_all_attendance': att,
+                    'can_manage_archives': arch,
+                },
+            )
+
         # 1. Comptes de démonstration
         admin_u, _ = User.objects.get_or_create(
             username='demo_admin',

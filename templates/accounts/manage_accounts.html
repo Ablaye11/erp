@@ -2,12 +2,16 @@
 {% block main_content %}
 <style>
   .erp-page { padding: 24px; max-width: 1400px; margin: 0 auto; }
-  .erp-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .erp-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
   .erp-header h2 { margin: 0; font-size: 1.5rem; font-weight: 700; }
-  .erp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
-  .erp-filter-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
-  .erp-filter-row > * { flex: 1 1 180px; }
-  .erp-filter-row .erp-btn-fit { flex: 0 0 auto; }
+  .erp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .erp-tab { padding: 7px 14px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 0.88rem; font-weight: 600; text-decoration: none; }
+  .erp-tab.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .erp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+  .erp-card h5 { margin: 0 0 12px 0; font-size: 1.02rem; font-weight: 600; }
+  .erp-form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .erp-form-row > * { flex: 1 1 150px; }
+  .erp-form-row .erp-btn-fit { flex: 0 0 auto; }
   .erp-table-wrap { overflow-x: auto; }
   .erp-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
   .erp-badge.ok { background: #dcfce7; color: #166534; }
@@ -18,21 +22,106 @@
 
 <div class="erp-page">
   <div class="erp-header">
-    <h2>Comptes &amp; Mots de passe</h2>
+    <h2>Comptes, Hiérarchie &amp; Mots de passe</h2>
     <a href="/" class="btn btn-outline-secondary">Retour au site</a>
   </div>
 
+  <div class="erp-tabs">
+    <a href="?tab=all&q={{ q }}" class="erp-tab {% if tab == 'all' %}active{% endif %}">Tous</a>
+    <a href="?tab=ADMIN&q={{ q }}" class="erp-tab {% if tab == 'ADMIN' %}active{% endif %}">Administrateurs</a>
+    <a href="?tab=hierarchy&q={{ q }}" class="erp-tab {% if tab == 'hierarchy' %}active{% endif %}">Hiérarchie / Direction</a>
+    <a href="?tab=TEACHER&q={{ q }}" class="erp-tab {% if tab == 'TEACHER' %}active{% endif %}">Enseignants</a>
+    <a href="?tab=STUDENT&q={{ q }}" class="erp-tab {% if tab == 'STUDENT' %}active{% endif %}">Élèves</a>
+    <a href="?tab=PARENT&q={{ q }}" class="erp-tab {% if tab == 'PARENT' %}active{% endif %}">Parents</a>
+    <a href="?tab=STAFF&q={{ q }}" class="erp-tab {% if tab == 'STAFF' %}active{% endif %}">Personnel</a>
+  </div>
+
   <div class="erp-card">
-    <form method="get" class="erp-filter-row">
-      <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Rechercher par nom, identifiant ou email...">
-      <select name="role" class="form-select">
-        <option value="">Tous les rôles</option>
-        <option value="ADMIN" {% if role_filter == 'ADMIN' %}selected{% endif %}>Administration</option>
-        <option value="TEACHER" {% if role_filter == 'TEACHER' %}selected{% endif %}>Enseignant</option>
-        <option value="STUDENT" {% if role_filter == 'STUDENT' %}selected{% endif %}>Élève</option>
-        <option value="PARENT" {% if role_filter == 'PARENT' %}selected{% endif %}>Parent</option>
-        <option value="STAFF" {% if role_filter == 'STAFF' %}selected{% endif %}>Personnel</option>
+    <h5>Inscrire un élève complet (+ Tuteur 1 &amp; Tuteur 2, mots de passe générés automatiquement)</h5>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_student">
+      <div class="erp-form-row" style="margin-bottom: 10px;">
+        <input type="text" name="first_name" class="form-control" placeholder="Prénom élève *" required>
+        <input type="text" name="last_name" class="form-control" placeholder="Nom élève *" required>
+        <input type="email" name="email" class="form-control" placeholder="Email élève">
+        <input type="date" name="birth_date" class="form-control" title="Date de naissance">
+      </div>
+      <div class="erp-form-row" style="margin-bottom: 10px;">
+        <input type="text" name="address" class="form-control" placeholder="Adresse">
+        <input type="text" name="previous_school" class="form-control" placeholder="École d'origine">
+        <select name="class_id" class="form-select">
+          <option value="">-- Classe attribuée --</option>
+          {% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="erp-form-row" style="margin-bottom: 10px;">
+        <input type="text" name="g1_first_name" class="form-control" placeholder="Tuteur 1 : Prénom">
+        <input type="text" name="g1_last_name" class="form-control" placeholder="Tuteur 1 : Nom">
+        <input type="text" name="g1_phone" class="form-control" placeholder="Tuteur 1 : Téléphone">
+        <input type="email" name="g1_email" class="form-control" placeholder="Tuteur 1 : Email">
+      </div>
+      <div class="erp-form-row">
+        <input type="text" name="g2_first_name" class="form-control" placeholder="Tuteur 2 : Prénom (opt.)">
+        <input type="text" name="g2_last_name" class="form-control" placeholder="Tuteur 2 : Nom (opt.)">
+        <input type="text" name="g2_phone" class="form-control" placeholder="Tuteur 2 : Téléphone">
+        <input type="email" name="g2_email" class="form-control" placeholder="Tuteur 2 : Email">
+        <button type="submit" class="btn btn-primary erp-btn-fit">Inscrire l'élève</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="erp-card">
+    <h5>Import en masse (CSV) — Élèves, Enseignants ou Archives</h5>
+    <form method="post" enctype="multipart/form-data" class="erp-form-row" style="margin-bottom: 10px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="import_csv">
+      <select name="import_type" class="form-select" style="max-width: 220px;">
+        <option value="students">Élèves (+ Tuteurs)</option>
+        <option value="teachers">Enseignants</option>
+        <option value="alumni">Archives (Anciens élèves)</option>
       </select>
+      <input type="file" name="csv_file" accept=".csv" class="form-control" required>
+      <button type="submit" class="btn btn-secondary erp-btn-fit">Importer CSV</button>
+    </form>
+    <div style="font-size: 0.85rem; color: #64748b; display: flex; gap: 12px; flex-wrap: wrap;">
+      <span>Modèles à télécharger :</span>
+      <a href="?template=students">Modèle Élèves (.csv)</a>
+      <a href="?template=teachers">Modèle Enseignants (.csv)</a>
+      <a href="?template=alumni">Modèle Archives (.csv)</a>
+    </div>
+  </div>
+
+  <div class="erp-card">
+    <h5>Créer un compte rapide (mot de passe généré automatiquement si laissé vide)</h5>
+    <form method="post" class="erp-form-row">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_user">
+      <input type="text" name="first_name" class="form-control" placeholder="Prénom" required>
+      <input type="text" name="last_name" class="form-control" placeholder="Nom" required>
+      <input type="text" name="username" class="form-control" placeholder="Identifiant (auto si vide)">
+      <select name="role" class="form-select">
+        <option value="TEACHER">Enseignant</option>
+        <option value="STUDENT">Élève</option>
+        <option value="PARENT">Parent</option>
+        <option value="STAFF">Personnel</option>
+        <option value="ADMIN">Administrateur</option>
+      </select>
+      <select name="staff_position_id" class="form-select">
+        <option value="">-- Poste hiérarchique (optionnel) --</option>
+        {% for p in positions %}
+        <option value="{{ p.id }}">{{ p.name }}</option>
+        {% endfor %}
+      </select>
+      <input type="text" name="password" class="form-control" placeholder="Mot de passe (auto si vide)">
+      <button type="submit" class="btn btn-primary erp-btn-fit">Créer</button>
+    </form>
+  </div>
+
+  <div class="erp-card">
+    <form method="get" class="erp-form-row" style="margin-bottom: 16px;">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Rechercher par nom, identifiant, email ou classe...">
       <button type="submit" class="btn btn-primary erp-btn-fit">Rechercher</button>
     </form>
 
@@ -42,8 +131,9 @@
           <tr>
             <th>Nom complet</th>
             <th>Identifiant</th>
-            <th>Rôle</th>
+            <th>Rôle / Classe</th>
             <th>Statut</th>
+            <th>Poste &amp; Supérieur hiérarchique</th>
             <th>Réinitialiser le mot de passe</th>
             <th>Action</th>
           </tr>
@@ -53,11 +143,42 @@
           <tr>
             <td>{{ u.get_full_name|default:u.username }}</td>
             <td><code>{{ u.username }}</code></td>
-            <td>{{ u.get_role_display }}</td>
+            <td>
+              {{ u.get_role_display }}
+              {% if u.role == 'STUDENT' and u.student_profile.class_room %}
+              <div style="font-size: 0.8rem; color: #64748b;">{{ u.student_profile.class_room.name }}</div>
+              {% endif %}
+            </td>
             <td>
               <span class="erp-badge {% if u.is_active %}ok{% else %}off{% endif %}">
                 {% if u.is_active %}Actif{% else %}Désactivé{% endif %}
               </span>
+            </td>
+            <td>
+              {% if u.role in 'ADMIN,STAFF,TEACHER' %}
+              <form method="post" class="erp-pwd-form">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update_hierarchy">
+                <input type="hidden" name="user_id" value="{{ u.id }}">
+                <select name="staff_position_id" class="form-select" style="max-width: 190px; font-size: 0.85rem;">
+                  <option value="">-- Poste --</option>
+                  {% for p in positions %}
+                  <option value="{{ p.id }}" {% if u.staff_position_id == p.id %}selected{% endif %}>{{ p.name }}</option>
+                  {% endfor %}
+                </select>
+                <select name="supervisor_id" class="form-select" style="max-width: 170px; font-size: 0.85rem;">
+                  <option value="">-- Supérieur --</option>
+                  {% for s in supervisors %}
+                  {% if s.id != u.id %}
+                  <option value="{{ s.id }}" {% if u.supervisor_id == s.id %}selected{% endif %}>{{ s.get_full_name|default:s.username }}</option>
+                  {% endif %}
+                  {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary">OK</button>
+              </form>
+              {% else %}
+              <span style="color: #64748b; font-size: 0.85rem;">-</span>
+              {% endif %}
             </td>
             <td>
               <form method="post" class="erp-pwd-form">
@@ -84,7 +205,7 @@
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="6" style="text-align: center; color: #64748b; padding: 24px;">Aucun compte trouvé.</td></tr>
+          <tr><td colspan="7" style="text-align: center; color: #64748b; padding: 24px;">Aucun compte trouvé.</td></tr>
           {% endfor %}
         </tbody>
       </table>
@@ -93,15 +214,14 @@
     {% if users_page.has_other_pages %}
     <div class="erp-pagination">
       {% if users_page.has_previous %}
-      <a class="btn btn-sm btn-outline-secondary" href="?page={{ users_page.previous_page_number }}&q={{ q }}&role={{ role_filter }}">Précédent</a>
+      <a class="btn btn-sm btn-outline-secondary" href="?page={{ users_page.previous_page_number }}&tab={{ tab }}&q={{ q }}">Précédent</a>
       {% endif %}
       <span>Page {{ users_page.number }} / {{ users_page.paginator.num_pages }}</span>
       {% if users_page.has_next %}
-      <a class="btn btn-sm btn-outline-secondary" href="?page={{ users_page.next_page_number }}&q={{ q }}&role={{ role_filter }}">Suivant</a>
+      <a class="btn btn-sm btn-outline-secondary" href="?page={{ users_page.next_page_number }}&tab={{ tab }}&q={{ q }}">Suivant</a>
       {% endif %}
     </div>
     {% endif %}
   </div>
 </div>
 {% endblock %}
-

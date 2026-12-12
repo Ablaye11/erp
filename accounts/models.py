@@ -86,6 +86,12 @@ class StudentProfile(models.Model):
     parent = models.ForeignKey(ParentProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='children', verbose_name="Parent")
     birth_date = models.DateField(null=True, blank=True, verbose_name="Date de naissance")
     birth_place = models.CharField(max_length=100, blank=True, default='', verbose_name="Lieu de naissance")
+    address = models.CharField(max_length=255, blank=True, default='', verbose_name="Adresse")
+    previous_school = models.CharField(max_length=150, blank=True, default='', verbose_name="École d'origine")
+    secondary_guardian = models.ForeignKey(
+        ParentProfile, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='secondary_children', verbose_name="2e Tuteur / Parent"
+    )
 
     def __str__(self):
         return self.user.get_full_name() or self.user.username
