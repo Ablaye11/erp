@@ -523,7 +523,16 @@
     startInactivityTimer();
 
     // ── showPanel helper (used by HTMX response scripts) ───────────────────
+    document.body.addEventListener('htmx:afterOnLoad', function(evt) {
+        if (evt.detail.target && evt.detail.target.id === 'mainContent' && window.location.pathname !== '/') {
+            history.replaceState(null, '', '/');
+        }
+    });
+
     function showPanel(panelId, title, extraParams) {
+        if (window.location.pathname !== '/') {
+            history.replaceState(null, '', '/');
+        }
         let url = `/panel/${panelId}/`;
         if (extraParams) url += `?${extraParams}`;
         htmx.ajax('GET', url, {target:'#mainContent', swap:'innerHTML'});

@@ -4,13 +4,16 @@
   .erp-page { padding: 24px; max-width: 1400px; margin: 0 auto; }
   .erp-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
   .erp-header h2 { margin: 0; font-size: 1.5rem; font-weight: 700; }
-  .erp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
-  .erp-tab { padding: 7px 14px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 0.88rem; font-weight: 600; text-decoration: none; }
+  .erp-main-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; }
+  .erp-main-tab { padding: 8px 16px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+  .erp-main-tab.active { background: #0f172a; border-color: #0f172a; color: #fff; }
+  .erp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .erp-tab { padding: 6px 13px; border-radius: 999px; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-size: 0.85rem; font-weight: 600; text-decoration: none; }
   .erp-tab.active { background: #2563eb; border-color: #2563eb; color: #fff; }
   .erp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; margin-bottom: 18px; }
-  .erp-card h5 { margin: 0 0 12px 0; font-size: 1.02rem; font-weight: 600; }
+  .erp-card h5 { margin: 0 0 14px 0; font-size: 1.05rem; font-weight: 600; }
   .erp-form-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .erp-form-row > * { flex: 1 1 150px; }
+  .erp-form-row > * { flex: 1 1 160px; }
   .erp-form-row .erp-btn-fit { flex: 0 0 auto; }
   .erp-table-wrap { overflow-x: auto; }
   .erp-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
@@ -26,16 +29,15 @@
     <a href="/" class="btn btn-outline-secondary">Retour au site</a>
   </div>
 
-  <div class="erp-tabs">
-    <a href="?tab=all&q={{ q }}" class="erp-tab {% if tab == 'all' %}active{% endif %}">Tous</a>
-    <a href="?tab=ADMIN&q={{ q }}" class="erp-tab {% if tab == 'ADMIN' %}active{% endif %}">Administrateurs</a>
-    <a href="?tab=hierarchy&q={{ q }}" class="erp-tab {% if tab == 'hierarchy' %}active{% endif %}">Hiérarchie / Direction</a>
-    <a href="?tab=TEACHER&q={{ q }}" class="erp-tab {% if tab == 'TEACHER' %}active{% endif %}">Enseignants</a>
-    <a href="?tab=STUDENT&q={{ q }}" class="erp-tab {% if tab == 'STUDENT' %}active{% endif %}">Élèves</a>
-    <a href="?tab=PARENT&q={{ q }}" class="erp-tab {% if tab == 'PARENT' %}active{% endif %}">Parents</a>
-    <a href="?tab=STAFF&q={{ q }}" class="erp-tab {% if tab == 'STAFF' %}active{% endif %}">Personnel</a>
+  {% with sec=request.GET.section|default:'list' %}
+  <div class="erp-main-tabs">
+    <a href="?section=list&tab={{ tab }}" class="erp-main-tab {% if sec == 'list' %}active{% endif %}">1. Liste &amp; Hiérarchie</a>
+    <a href="?section=add_student" class="erp-main-tab {% if sec == 'add_student' %}active{% endif %}">2. + Inscrire un élève</a>
+    <a href="?section=add_account" class="erp-main-tab {% if sec == 'add_account' %}active{% endif %}">3. + Créer un compte</a>
+    <a href="?section=import" class="erp-main-tab {% if sec == 'import' %}active{% endif %}">4. Import CSV</a>
   </div>
 
+  {% if sec == 'add_student' %}
   <div class="erp-card">
     <h5>Inscrire un élève complet (+ Tuteur 1 &amp; Tuteur 2, mots de passe générés automatiquement)</h5>
     <form method="post">
@@ -46,6 +48,7 @@
         <input type="text" name="last_name" class="form-control" placeholder="Nom élève *" required>
         <input type="email" name="email" class="form-control" placeholder="Email élève">
         <input type="date" name="birth_date" class="form-control" title="Date de naissance">
+        <input type="text" name="birth_place" class="form-control" placeholder="Lieu de naissance">
       </div>
       <div class="erp-form-row" style="margin-bottom: 10px;">
         <input type="text" name="address" class="form-control" placeholder="Adresse">
@@ -71,41 +74,21 @@
     </form>
   </div>
 
+  {% elif sec == 'add_account' %}
   <div class="erp-card">
-    <h5>Import en masse (CSV) — Élèves, Enseignants ou Archives</h5>
-    <form method="post" enctype="multipart/form-data" class="erp-form-row" style="margin-bottom: 10px;">
-      {% csrf_token %}
-      <input type="hidden" name="action" value="import_csv">
-      <select name="import_type" class="form-select" style="max-width: 220px;">
-        <option value="students">Élèves (+ Tuteurs)</option>
-        <option value="teachers">Enseignants</option>
-        <option value="alumni">Archives (Anciens élèves)</option>
-      </select>
-      <input type="file" name="csv_file" accept=".csv" class="form-control" required>
-      <button type="submit" class="btn btn-secondary erp-btn-fit">Importer CSV</button>
-    </form>
-    <div style="font-size: 0.85rem; color: #64748b; display: flex; gap: 12px; flex-wrap: wrap;">
-      <span>Modèles à télécharger :</span>
-      <a href="?template=students">Modèle Élèves (.csv)</a>
-      <a href="?template=teachers">Modèle Enseignants (.csv)</a>
-      <a href="?template=alumni">Modèle Archives (.csv)</a>
-    </div>
-  </div>
-
-  <div class="erp-card">
-    <h5>Créer un compte rapide (mot de passe généré automatiquement si laissé vide)</h5>
+    <h5>Créer un compte (mot de passe généré automatiquement si laissé vide)</h5>
     <form method="post" class="erp-form-row">
       {% csrf_token %}
       <input type="hidden" name="action" value="create_user">
-      <input type="text" name="first_name" class="form-control" placeholder="Prénom" required>
-      <input type="text" name="last_name" class="form-control" placeholder="Nom" required>
+      <input type="text" name="first_name" class="form-control" placeholder="Prénom *" required>
+      <input type="text" name="last_name" class="form-control" placeholder="Nom *" required>
       <input type="text" name="username" class="form-control" placeholder="Identifiant (auto si vide)">
       <select name="role" class="form-select">
         <option value="TEACHER">Enseignant</option>
-        <option value="STUDENT">Élève</option>
-        <option value="PARENT">Parent</option>
-        <option value="STAFF">Personnel</option>
         <option value="ADMIN">Administrateur</option>
+        <option value="STAFF">Personnel</option>
+        <option value="PARENT">Parent</option>
+        <option value="STUDENT">Élève</option>
       </select>
       <select name="staff_position_id" class="form-select">
         <option value="">-- Poste hiérarchique (optionnel) --</option>
@@ -118,8 +101,42 @@
     </form>
   </div>
 
+  {% elif sec == 'import' %}
+  <div class="erp-card">
+    <h5>Import en masse (CSV) — Élèves, Enseignants ou Archives</h5>
+    <form method="post" enctype="multipart/form-data" class="erp-form-row" style="margin-bottom: 12px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="import_csv">
+      <select name="import_type" class="form-select" style="max-width: 220px;">
+        <option value="students">Élèves (+ Tuteurs)</option>
+        <option value="teachers">Enseignants</option>
+        <option value="alumni">Archives (Anciens élèves)</option>
+      </select>
+      <input type="file" name="csv_file" accept=".csv,.xlsx" class="form-control" required>
+      <button type="submit" class="btn btn-primary erp-btn-fit">Importer (CSV / Excel)</button>
+    </form>
+    <div style="font-size: 0.88rem; color: #64748b; display: flex; gap: 14px; flex-wrap: wrap;">
+      <span>Modèles à télécharger :</span>
+      <a href="?template=students">Modèle Élèves (.csv)</a>
+      <a href="?template=teachers">Modèle Enseignants (.csv)</a>
+      <a href="?template=alumni">Modèle Archives (.csv)</a>
+    </div>
+  </div>
+
+  {% else %}
+  <div class="erp-tabs">
+    <a href="?section=list&tab=all&q={{ q }}" class="erp-tab {% if tab == 'all' %}active{% endif %}">Tous</a>
+    <a href="?section=list&tab=ADMIN&q={{ q }}" class="erp-tab {% if tab == 'ADMIN' %}active{% endif %}">Administrateurs</a>
+    <a href="?section=list&tab=hierarchy&q={{ q }}" class="erp-tab {% if tab == 'hierarchy' %}active{% endif %}">Hiérarchie / Direction</a>
+    <a href="?section=list&tab=TEACHER&q={{ q }}" class="erp-tab {% if tab == 'TEACHER' %}active{% endif %}">Enseignants</a>
+    <a href="?section=list&tab=STUDENT&q={{ q }}" class="erp-tab {% if tab == 'STUDENT' %}active{% endif %}">Élèves</a>
+    <a href="?section=list&tab=PARENT&q={{ q }}" class="erp-tab {% if tab == 'PARENT' %}active{% endif %}">Parents</a>
+    <a href="?section=list&tab=STAFF&q={{ q }}" class="erp-tab {% if tab == 'STAFF' %}active{% endif %}">Personnel</a>
+  </div>
+
   <div class="erp-card">
     <form method="get" class="erp-form-row" style="margin-bottom: 16px;">
+      <input type="hidden" name="section" value="list">
       <input type="hidden" name="tab" value="{{ tab }}">
       <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Rechercher par nom, identifiant, email ou classe...">
       <button type="submit" class="btn btn-primary erp-btn-fit">Rechercher</button>
@@ -214,14 +231,16 @@
     {% if users_page.has_other_pages %}
     <div class="erp-pagination">
       {% if users_page.has_previous %}
-      <a class="btn btn-sm btn-outline-secondary" href="?page={{ users_page.previous_page_number }}&tab={{ tab }}&q={{ q }}">Précédent</a>
+      <a class="btn btn-sm btn-outline-secondary" href="?section=list&page={{ users_page.previous_page_number }}&tab={{ tab }}&q={{ q }}">Précédent</a>
       {% endif %}
       <span>Page {{ users_page.number }} / {{ users_page.paginator.num_pages }}</span>
       {% if users_page.has_next %}
-      <a class="btn btn-sm btn-outline-secondary" href="?page={{ users_page.next_page_number }}&tab={{ tab }}&q={{ q }}">Suivant</a>
+      <a class="btn btn-sm btn-outline-secondary" href="?section=list&page={{ users_page.next_page_number }}&tab={{ tab }}&q={{ q }}">Suivant</a>
       {% endif %}
     </div>
     {% endif %}
   </div>
+  {% endif %}
+  {% endwith %}
 </div>
 {% endblock %}

@@ -32,6 +32,7 @@ urlpatterns = [
     path('login/', login_view, name='login'),
     path('logout/', logout_view, name='logout'),
     path('comptes/', manage_accounts_view, name='manage_accounts'),
+    path('', include('django.contrib.auth.urls')),
     path('sw.js', serve_sw, name='service_worker'),
     path('api/v1/', include(router.urls)),
     path('api/v1/auth-token/', obtain_auth_token, name='api_token'),

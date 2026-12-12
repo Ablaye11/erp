@@ -1,6 +1,7 @@
 <div style="display: flex; gap: 8px; margin-bottom: 15px;">
     {% if active_role == 'admin' %}
     <button class="btn btn-primary" onclick="const form = document.getElementById('addTeacherFormContainer'); form.style.display = form.style.display === 'none' ? 'block' : 'none';"><i class="ti ti-plus" aria-hidden="true"></i> Ajouter un enseignant</button>
+    <a href="{% url 'manage_accounts' %}?tab=TEACHER" class="btn btn-outline-primary" style="text-decoration: none;"><i class="ti ti-file-import" aria-hidden="true"></i> Import CSV / Mots de passe</a>
     {% endif %}
 </div>
 

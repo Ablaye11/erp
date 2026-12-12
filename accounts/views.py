@@ -40,6 +40,22 @@ def logout_view(request):
     return redirect('login')
 
 
+def _send_credentials_email(email, username, password, full_name=''):
+    if not email:
+        return
+    from django.core.mail import send_mail
+    from django.conf import settings
+    subject = "Vos identifiants de connexion — ERP Scolaire"
+    body = (
+        f"Bonjour {full_name or username},\n\n"
+        f"Votre compte a été créé sur la plateforme ERP Scolaire.\n"
+        f"Identifiant : {username}\n"
+        f"Mot de passe provisoire : {password}\n\n"
+        f"Vous pourrez modifier votre mot de passe après connexion.\n"
+    )
+    send_mail(subject, body, getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@ecole.local'), [email], fail_silently=True)
+
+
 def _gen_password(length=8):
     import secrets
     import string
@@ -80,8 +96,8 @@ def manage_accounts_view(request):
         resp['Content-Disposition'] = f'attachment; filename="modele_{tpl_type}.csv"'
         writer = csv.writer(resp, delimiter=';')
         if tpl_type == 'students':
-            writer.writerow(['prenom', 'nom', 'email', 'date_naissance', 'adresse', 'ecole_origine', 'classe', 'tuteur1_prenom', 'tuteur1_nom', 'tuteur1_tel', 'tuteur1_email'])
-            writer.writerow(['Ali', 'Diallo', 'ali.diallo@ecole.com', '2012-05-14', 'Dakar Plateau', 'École Les Palmiers', '6ème A', 'Marie', 'Diallo', '770001122', 'marie.diallo@mail.com'])
+            writer.writerow(['prenom', 'nom', 'email', 'date_naissance', 'lieu_naissance', 'adresse', 'ecole_origine', 'classe', 'tuteur1_prenom', 'tuteur1_nom', 'tuteur1_tel', 'tuteur1_email'])
+            writer.writerow(['Ali', 'Diallo', 'ali.diallo@ecole.com', '2012-05-14', 'Dakar', 'Dakar Plateau', 'École Les Palmiers', '6ème A', 'Marie', 'Diallo', '770001122', 'marie.diallo@mail.com'])
         elif tpl_type == 'teachers':
             writer.writerow(['prenom', 'nom', 'email', 'poste'])
             writer.writerow(['Jean', 'Dupont', 'jean.dupont@ecole.com', ''])
@@ -98,6 +114,7 @@ def manage_accounts_view(request):
             ln = request.POST.get('last_name', '').strip()
             email = request.POST.get('email', '').strip()
             birth_date = request.POST.get('birth_date') or None
+            birth_place = request.POST.get('birth_place', '').strip()
             address = request.POST.get('address', '').strip()
             prev_school = request.POST.get('previous_school', '').strip()
             class_id = request.POST.get('class_id') or None
@@ -124,6 +141,7 @@ def manage_accounts_view(request):
                     username=g_uname, password=g_pwd, first_name=g_fn, last_name=g_ln, email=g_email, role='PARENT'
                 )
                 g_prof = ParentProfile.objects.create(user=g_user, phone=g_phone or '-', address=address or '-')
+                _send_credentials_email(g_email, g_uname, g_pwd, f"{g_fn} {g_ln}".strip())
                 return g_prof, (g_uname, g_pwd)
 
             g1_prof, g1_creds = _make_guardian('g1')
@@ -137,9 +155,11 @@ def manage_accounts_view(request):
                 parent=g1_prof,
                 secondary_guardian=g2_prof,
                 birth_date=birth_date,
+                birth_place=birth_place,
                 address=address,
                 previous_school=prev_school,
             )
+            _send_credentials_email(email, stu_uname, stu_pwd, f"{fn} {ln}".strip())
             msg = f"Élève créé : {stu_uname} / mot de passe : {stu_pwd}"
             if g1_creds:
                 msg += f" | Tuteur 1 : {g1_creds[0]} / {g1_creds[1]}"
@@ -152,11 +172,22 @@ def manage_accounts_view(request):
             import_type = request.POST.get('import_type', 'students')
             csv_file = request.FILES.get('csv_file')
             if not csv_file:
-                messages.error(request, "Veuillez sélectionner un fichier CSV.")
+                messages.error(request, "Veuillez sélectionner un fichier CSV ou Excel (.xlsx).")
                 return redirect('manage_accounts')
-            raw = csv_file.read().decode('utf-8-sig', errors='replace')
-            dialect = csv.Sniffer().sniff(raw[:1024], delimiters=';,') if raw.strip() else csv.excel
-            reader = csv.DictReader(io.StringIO(raw), dialect=dialect)
+            if csv_file.name.lower().endswith('.xlsx'):
+                import openpyxl
+                wb = openpyxl.load_workbook(csv_file, data_only=True)
+                ws = wb.active
+                rows_iter = list(ws.iter_rows(values_only=True))
+                if not rows_iter:
+                    messages.error(request, "Le fichier Excel est vide.")
+                    return redirect('manage_accounts')
+                headers = [str(h or '').strip() for h in rows_iter[0]]
+                reader = [dict(zip(headers, r)) for r in rows_iter[1:] if any(r)]
+            else:
+                raw = csv_file.read().decode('utf-8-sig', errors='replace')
+                dialect = csv.Sniffer().sniff(raw[:1024], delimiters=';,') if raw.strip() else csv.excel
+                reader = csv.DictReader(io.StringIO(raw), dialect=dialect)
             created_count = 0
             for row in reader:
                 norm = {k.strip().lower(): (v or '').strip() for k, v in row.items() if k}
@@ -180,7 +211,8 @@ def manage_accounts_view(request):
                         g_prof = ParentProfile.objects.create(user=gu, phone=norm.get('tuteur1_tel', '-'), address=norm.get('adresse', '-'))
                     StudentProfile.objects.create(
                         user=u, class_room=cls_obj, registration_number=f"MAT-{u.id:05d}", parent=g_prof,
-                        birth_date=norm.get('date_naissance') or None, address=norm.get('adresse', ''), previous_school=norm.get('ecole_origine', '')
+                        birth_date=norm.get('date_naissance') or None, birth_place=norm.get('lieu_naissance', ''),
+                        address=norm.get('adresse', ''), previous_school=norm.get('ecole_origine', '')
                     )
                     created_count += 1
                 elif import_type == 'teachers':
@@ -283,7 +315,9 @@ def manage_accounts_view(request):
         'role', 'last_name', 'first_name', 'username'
     )
     if tab == 'hierarchy':
-        users_qs = users_qs.filter(staff_position__isnull=False).order_by('staff_position__level', 'last_name')
+        users_qs = users_qs.filter(Q(staff_position__isnull=False) | Q(role__in=['ADMIN', 'STAFF'])).order_by(
+            'staff_position__level', 'role', 'last_name', 'first_name'
+        )
     elif tab in ('ADMIN', 'TEACHER', 'STUDENT', 'PARENT', 'STAFF'):
         users_qs = users_qs.filter(role=tab)
 

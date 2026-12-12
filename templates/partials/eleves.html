@@ -1,8 +1,11 @@
 <!-- Phase 2: Filtres corrigés pour les élèves avec HTMX include correct -->
 <div style="display: flex; gap: 10px; margin-bottom: 15px; flex-wrap: wrap; align-items: center;">
-    <button class="btn btn-primary" onclick="const form = document.getElementById('addStudentFormContainer'); form.style.display = form.style.display === 'none' ? 'block' : 'none';">
+    <a href="{% url 'manage_accounts' %}?section=add_student" class="btn btn-primary" style="text-decoration: none;">
         <i class="ti ti-plus" aria-hidden="true"></i> Nouvel élève
-    </button>
+    </a>
+    <a href="{% url 'manage_accounts' %}?section=import" class="btn btn-outline-primary" style="text-decoration: none;">
+        <i class="ti ti-file-import" aria-hidden="true"></i> Import CSV / Excel
+    </a>
     
     <!-- Filtre classe -->
     <select name="class_id" id="eleveClassFilter" 
